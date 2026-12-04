@@ -174,21 +174,27 @@ func (h *larkCallbackHandler) Handle(ctx context.Context, evt domain.ChannelActi
 			elog.FieldErr(result.Error),
 		)
 
-		// 1. 向操作人推送私信错误提示，告知真实拦截原因
-		_, _ = h.sender.Send(ctx, notification.Notification{
-			Receiver:     evt.ChannelUserID,
-			ReceiverType: enotifyfeishu.ReceiveIDTypeUserID,
-			Channel:      notification.ChannelLarkText,
-			Template: notification.Template{
-				Text: fmt.Sprintf("【工单操作提醒】您的操作未生效: %s", result.Remark),
-			},
-		})
-
-		// 2. 状态终态守护：若工单已终结（如提单人已撤回、工单已办结），原地更新飞书卡片为失效态，消除操作按钮防止重复点击
+		// 1. 状态终态守护：若工单或任务已终结（如已撤回、已办结、节点任务已结束），优先原地更新飞书卡片为失效态
+		// 卡片原地更新成功时，卡片本身已完整呈现原因并销毁按钮，无需再额外推送纯文本私信造成重复打扰
+		cardInvalidated := false
 		if result.ShouldInvalidateCard && evt.MessageID != "" {
 			if err := h.withdraw(ctx, evt, result.Remark); err != nil {
-				h.logger.Error("更新飞书失效卡片失败", elog.FieldErr(err))
+				h.logger.Error("更新飞书失效卡片失败，降级推送私信提醒", elog.FieldErr(err))
+			} else {
+				cardInvalidated = true
 			}
+		}
+
+		// 2. 兜底私信提醒：仅在无需废除卡片，或卡片原地更新失败/缺少 MessageID 时推送文本提示
+		if !cardInvalidated {
+			_, _ = h.sender.Send(ctx, notification.Notification{
+				Receiver:     evt.ChannelUserID,
+				ReceiverType: enotifyfeishu.ReceiveIDTypeUserID,
+				Channel:      notification.ChannelLarkText,
+				Template: notification.Template{
+					Text: fmt.Sprintf("【工单操作提醒】您的操作未生效: %s", result.Remark),
+				},
+			})
 		}
 
 		return result.Error
