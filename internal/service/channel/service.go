@@ -145,13 +145,7 @@ func (s *channelActionService) handlePass(ctx context.Context, evt domain.Channe
 			elog.FieldErr(err),
 		)
 
-		return &domain.ChannelActionResult{
-			Success:  false,
-			Action:   domain.ChannelActionPass,
-			Operator: operator,
-			Remark:   formatTaskActionError(domain.ChannelActionPass, err),
-			Error:    err,
-		}, nil
+		return buildTaskActionFailureResult(domain.ChannelActionPass, operator, err), nil
 	}
 
 	return &domain.ChannelActionResult{
@@ -172,13 +166,7 @@ func (s *channelActionService) handleReject(ctx context.Context, evt domain.Chan
 			elog.FieldErr(err),
 		)
 
-		return &domain.ChannelActionResult{
-			Success:  false,
-			Action:   domain.ChannelActionReject,
-			Operator: operator,
-			Remark:   formatTaskActionError(domain.ChannelActionReject, err),
-			Error:    err,
-		}, nil
+		return buildTaskActionFailureResult(domain.ChannelActionReject, operator, err), nil
 	}
 
 	return &domain.ChannelActionResult{
@@ -187,6 +175,23 @@ func (s *channelActionService) handleReject(ctx context.Context, evt domain.Chan
 		Operator: operator,
 		Remark:   fmt.Sprintf("你已驳回该申请, 批注：%s", comment),
 	}, nil
+}
+
+// buildTaskActionFailureResult 构造审批动作失败时的统一返回结果
+// 设计原因：Pass 与 Reject 拥有对称的错误语义与卡片失效策略；当节点任务已结束时，
+// 需通知端侧原地刷新销毁交互按钮，避免用户重复点击；而无权审批等场景不得销毁卡片。
+func buildTaskActionFailureResult(action domain.ChannelActionType, operator string, err error) *domain.ChannelActionResult {
+	remark := formatTaskActionError(action, err)
+	if errors.Is(err, ticketSvc.ErrTaskAlreadyFinished) {
+		return domain.InvalidateCardResult(action, operator, remark, err)
+	}
+	return &domain.ChannelActionResult{
+		Success:  false,
+		Action:   action,
+		Operator: operator,
+		Remark:   remark,
+		Error:    err,
+	}
 }
 
 // formatTaskActionError 将底层的任务执行错误格式化为面向用户的友好中文提示

@@ -8,6 +8,7 @@ import (
 	userv1 "github.com/Duke1616/eflow/api/proto/gen/eiam/user/v1"
 	"github.com/Duke1616/eflow/internal/domain"
 	channelmocks "github.com/Duke1616/eflow/internal/service/channel/mocks"
+	ticketSvc "github.com/Duke1616/eflow/internal/service/ticket"
 	ticketmocks "github.com/Duke1616/eflow/internal/service/ticket/mocks"
 	withdrawalmocks "github.com/Duke1616/eflow/internal/service/withdrawal/mocks"
 	"github.com/stretchr/testify/assert"
@@ -294,6 +295,78 @@ func TestChannelActionService_DispatchAction(t *testing.T) {
 			wantSuccess: false,
 			wantRemark:  "操作未生效: 该工单流程已办结，无需继续审批",
 			wantInvalid: true,
+		},
+		{
+			name: "节点任务已结束时同意操作阻断并废除卡片",
+			evt: domain.ChannelActionEvent{
+				Channel:       domain.ChannelFeishu,
+				ChannelUserID: "bcegag66",
+				Action:        domain.ChannelActionPass,
+				TaskID:        domain.NewID(5242),
+				TicketID:      2735,
+			},
+			mockSetup: func(mockResolver *channelmocks.MockIChannelIdentityResolver, mockTicket *ticketmocks.MockService, mockWithdrawal *withdrawalmocks.MockService) {
+				mockTicket.EXPECT().GetByID(gomock.Any(), int64(2735)).Return(domain.Ticket{
+					Id:      2735,
+					Status:  domain.PROCESS,
+					Process: domain.Process{EngineType: domain.EngineTypeFlowx},
+				}, nil)
+				mockResolver.EXPECT().ResolveUser(gomock.Any(), domain.ChannelFeishu, "bcegag66", domain.EngineTypeFlowx, domain.NewID(5242)).
+					Return(&userv1.User{Username: "zhangsan", IsAdmin: false}, nil)
+				mockTicket.EXPECT().Pass(gomock.Any(), int64(2735), "5242", "zhangsan", false, "无", gomock.Any()).
+					Return(ticketSvc.ErrTaskAlreadyFinished)
+			},
+			wantSuccess: false,
+			wantRemark:  "当前节点任务已经结束，无法进行审批",
+			wantInvalid: true,
+		},
+		{
+			name: "节点任务已结束时驳回操作阻断并废除卡片",
+			evt: domain.ChannelActionEvent{
+				Channel:       domain.ChannelFeishu,
+				ChannelUserID: "bcegag66",
+				Action:        domain.ChannelActionReject,
+				TaskID:        domain.NewID(5242),
+				TicketID:      2735,
+			},
+			mockSetup: func(mockResolver *channelmocks.MockIChannelIdentityResolver, mockTicket *ticketmocks.MockService, mockWithdrawal *withdrawalmocks.MockService) {
+				mockTicket.EXPECT().GetByID(gomock.Any(), int64(2735)).Return(domain.Ticket{
+					Id:      2735,
+					Status:  domain.PROCESS,
+					Process: domain.Process{EngineType: domain.EngineTypeFlowx},
+				}, nil)
+				mockResolver.EXPECT().ResolveUser(gomock.Any(), domain.ChannelFeishu, "bcegag66", domain.EngineTypeFlowx, domain.NewID(5242)).
+					Return(&userv1.User{Username: "zhangsan", IsAdmin: false}, nil)
+				mockTicket.EXPECT().Reject(gomock.Any(), int64(2735), "5242", "zhangsan", false, "无", "", false).
+					Return(ticketSvc.ErrTaskAlreadyFinished)
+			},
+			wantSuccess: false,
+			wantRemark:  "当前节点任务已经结束，无法进行驳回",
+			wantInvalid: true,
+		},
+		{
+			name: "无权审批时阻断但不废除卡片",
+			evt: domain.ChannelActionEvent{
+				Channel:       domain.ChannelFeishu,
+				ChannelUserID: "bcegag66",
+				Action:        domain.ChannelActionPass,
+				TaskID:        domain.NewID(5242),
+				TicketID:      2735,
+			},
+			mockSetup: func(mockResolver *channelmocks.MockIChannelIdentityResolver, mockTicket *ticketmocks.MockService, mockWithdrawal *withdrawalmocks.MockService) {
+				mockTicket.EXPECT().GetByID(gomock.Any(), int64(2735)).Return(domain.Ticket{
+					Id:      2735,
+					Status:  domain.PROCESS,
+					Process: domain.Process{EngineType: domain.EngineTypeFlowx},
+				}, nil)
+				mockResolver.EXPECT().ResolveUser(gomock.Any(), domain.ChannelFeishu, "bcegag66", domain.EngineTypeFlowx, domain.NewID(5242)).
+					Return(&userv1.User{Username: "zhangsan", IsAdmin: false}, nil)
+				mockTicket.EXPECT().Pass(gomock.Any(), int64(2735), "5242", "zhangsan", false, "无", gomock.Any()).
+					Return(domain.ErrTaskUnauthorized)
+			},
+			wantSuccess: false,
+			wantRemark:  "您无权审批此任务（当前任务指派人与操作者不符）",
+			wantInvalid: false,
 		},
 	}
 
