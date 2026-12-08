@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 
 	ticketv1 "github.com/Duke1616/eflow/api/proto/gen/eflow/ticket/v1"
 	servicev1 "github.com/Duke1616/eflow/api/proto/gen/eiam/service/v1"
@@ -38,19 +39,33 @@ func WithDefaultTenant(tenantID int64) ClientOption {
 	}
 }
 
-// WithBizID 设置未对接 EIAM 时使用的固定业务来源 ID。
+// WithBizID 为客户端设置固定业务来源 ID，适用于未接入 EIAM 的调用方。
 func WithBizID(id int64) ClientOption {
 	return func(c *Client) {
-		c.bizID = id
+		c.bizSource = func(context.Context) (int64, error) {
+			return id, nil
+		}
 	}
 }
 
 // WithEIAMService 通过 EIAM gRPC 按注册服务码解析业务来源 ID。
 // 连接应配置 EIAM 所需的鉴权与租户拦截器，由调用方负责关闭。
+// 与 WithBizID 同时传入时，后设置的选项生效。
 func WithEIAMService(conn grpc.ClientConnInterface, code string) ClientOption {
 	return func(c *Client) {
-		c.directory = servicev1.NewServiceDirectoryClient(conn)
-		c.serviceCode = code
+		directory := servicev1.NewServiceDirectoryClient(conn)
+		code := strings.TrimSpace(code)
+		c.bizSource = func(ctx context.Context) (int64, error) {
+			if conn == nil || code == "" {
+				return 0, &Error{Code: codes.InvalidArgument, Reason: ReasonInvalidParameter,
+					Message: "EIAM 业务来源需要有效的 gRPC 连接和服务码"}
+			}
+			reply, err := directory.ResolveService(ctx, &servicev1.ResolveServiceRequest{Code: code})
+			if err != nil {
+				return 0, fmt.Errorf("解析 EIAM 服务 %q 的业务来源 ID 失败: %w", code, FromStatus(err))
+			}
+			return reply.GetId(), nil
+		}
 	}
 }
 
@@ -71,9 +86,7 @@ type Client struct {
 	svc           ticketv1.TicketServiceClient
 	closer        io.Closer
 	defaultTenant int64
-	bizID         int64
-	directory     servicev1.ServiceDirectoryClient
-	serviceCode   string
+	bizSource     func(context.Context) (int64, error)
 	dialOpts      []grpcpkg.ClientOption
 }
 
@@ -177,7 +190,7 @@ func (c *Client) Submit(ctx context.Context, in SubmitInput) (*SubmitResult, err
 		return nil, err
 	}
 
-	if req.GetBizId() == 0 && req.GetKey() != "" {
+	if req.GetKey() != "" {
 		bizID, err := c.resolveBizID(ctx)
 		if err != nil {
 			return nil, err
@@ -199,7 +212,7 @@ func (c *Client) Inspect(ctx context.Context, ref TicketRef) (*Ticket, error) {
 		return nil, err
 	}
 
-	if ref.useDefaultBizID {
+	if ref.useDefaultBizID && ref.key != "" {
 		bizID, err := c.resolveBizID(ctx)
 		if err != nil {
 			return nil, err
@@ -223,22 +236,19 @@ func (c *Client) Inspect(ctx context.Context, ref TicketRef) (*Ticket, error) {
 }
 
 func (c *Client) resolveBizID(ctx context.Context) (int64, error) {
-	if c.bizID > 0 {
-		return c.bizID, nil
-	}
-	if c.directory == nil {
+	if c.bizSource == nil {
 		return 0, &Error{Code: codes.InvalidArgument, Reason: ReasonInvalidParameter,
-			Message: "使用业务单号时请通过 EIAM 服务目录、WithBizID 或 SubmitInput.BizID 指定业务来源"}
+			Message: "使用业务单号时请配置 WithEIAMService 或 WithBizID"}
 	}
-	reply, err := c.directory.ResolveService(ctx, &servicev1.ResolveServiceRequest{Code: c.serviceCode})
+	id, err := c.bizSource(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("解析 EIAM 服务 %q 的业务来源 ID 失败: %w", c.serviceCode, FromStatus(err))
+		return 0, err
 	}
-	if reply.GetId() <= 0 {
+	if id <= 0 {
 		return 0, &Error{Code: codes.FailedPrecondition, Reason: "INVALID_SERVICE_ID",
-			Message: "EIAM 未返回有效的服务 ID"}
+			Message: "业务来源 ID 必须为正整数"}
 	}
-	return reply.GetId(), nil
+	return id, nil
 }
 
 // resolveContext 确保调用上下文包含有效租户标识，未注入时尝试使用客户端级默认租户兜底。

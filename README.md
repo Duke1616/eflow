@@ -292,11 +292,11 @@ cc, err := grpcpkg.NewClientConn(
 	grpcpkg.WithServiceName(sdk.ServiceName),
 	grpcpkg.WithClientJWTAuth(cfg.AuthToken),
 )
-client := sdk.NewClient(cc)
+client := sdk.NewClient(cc, sdk.WithEIAMService(eiamConn, "headscale"))
 
 // 或配合 etask/pkg/grpc/pool 连接池使用
 clients := pool.NewClients(reg, 5*time.Second, cfg.AuthToken, func(cc *grpc.ClientConn) sdk.IClient {
-	return sdk.NewClient(cc)
+	return sdk.NewClient(cc, sdk.WithEIAMService(eiamConn, "headscale"))
 })
 client := clients.Get(sdk.ServiceName)
 ```
@@ -305,11 +305,11 @@ client := clients.Get(sdk.ServiceName)
 
 ```go
 // 方式二：传入 etask 标准 ClientConfig + registry.Registry
-client, err := sdk.NewClientWithConfig(reg, cfg)
+client, err := sdk.NewClientWithConfig(reg, cfg, sdk.WithBizID(bizID))
 defer client.Close()
 
 // 方式三：共用同一个 *clientv3.Client（etcd），无需手动包装 registry
-client, err := sdk.NewClientWithEtcd(etcdClient, cfg)
+client, err := sdk.NewClientWithEtcd(etcdClient, cfg, sdk.WithBizID(bizID))
 defer client.Close()
 ```
 
@@ -334,7 +334,6 @@ ctx := sdk.WithTenant(ctx, 7)
 res, err := client.Submit(ctx, sdk.SubmitInput{
 	Template: sdk.ByTemplateKey("ecs-apply"),
 	Key:      "alert:cpu-high:20261204",
-	BizID:    100,
 	CreateBy: "zhangsan",
 	Provide:  sdk.ProvideAlert,
 	Data:     map[string]any{"host_name": "web-01", "cpu": 4},
@@ -342,8 +341,8 @@ res, err := client.Submit(ctx, sdk.SubmitInput{
 ```
 
 - `Data` 是普通 map，`structpb` 的构造与还原都在 SDK 内部完成，调用方无需直接引入 `ticketv1`。
-- `BizID` 填 EIAM 的服务目录 ID，`Key` 填该服务生成的稳定业务单号。普通工单在同租户下重复提交相同组合时返回原工单，告警继续合并到活跃工单。
-- 已接入 EIAM 的调用方使用 `sdk.WithEIAMService(conn, "注册服务码")`，由 SDK 通过 EIAM gRPC 解析。未接入 EIAM 的调用方使用 `sdk.WithBizID(id)`，ID 由 EFlow 管理方分配，避免与其他来源共用。单次请求的显式 `SubmitInput.BizID` 优先。
+- 客户端的业务来源和稳定业务单号 `Key` 共同标识工单。同租户下重复提交普通工单会返回原工单，告警继续合并到活跃工单。
+- 已接入 EIAM 的调用方使用 `sdk.WithEIAMService(conn, "注册服务码")`，由 SDK 通过 EIAM gRPC 解析。未接入 EIAM 的调用方使用 `sdk.WithBizID(id)`，ID 由 EFlow 管理方分配，避免与其他来源共用。代理多个业务来源时，为各来源分别创建客户端。
 - 普通工单重试时应复用同一业务单号。工单本身的数字 ID 用作本地工单及缺失单号的历史记录回填。
 - 建单成功后先保存 `res.ID`。`res.ProcessInstanceKey` 为空时，用 `Inspect` 确认流程仍在启动还是已失败。建单超时时可用 `ByBizKey` 核对是否已落库。
 - 工单客户端统一使用 `Submit` 和 `Inspect`。已部署的 `CreateTicket` 调用方需随服务升级迁移。

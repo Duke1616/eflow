@@ -184,10 +184,8 @@ type Notification struct {
 type SubmitInput struct {
 	// Template 用哪个工单模板建单，必填
 	Template TemplateRef
-	// Key 服务内的稳定业务单号，与 BizID 一起用于查单和防重。
+	// Key 服务内的稳定业务单号。填写时 SDK 使用客户端的业务来源用于查单和防重。
 	Key string
-	// BizID EIAM 服务目录 ID
-	BizID int64
 	// CreateBy 发起人账号，必填。使用 eflow 的用户账号，而非展示名
 	CreateBy string
 	// Provide 工单来源，留空按系统直建处理
@@ -228,7 +226,6 @@ func (in SubmitInput) toProto() (*ticketv1.SubmitRequest, error) {
 	}
 
 	req := &ticketv1.SubmitRequest{
-		BizId:       in.BizID,
 		Key:         strings.TrimSpace(in.Key),
 		TemplateId:  in.Template.id,
 		TemplateKey: in.Template.key,

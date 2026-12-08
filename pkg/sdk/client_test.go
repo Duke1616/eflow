@@ -135,7 +135,6 @@ func TestClient_Submit(t *testing.T) {
 			input: SubmitInput{
 				Template: ByTemplateKey("ecs-apply"),
 				Key:      "cmdb:host:1",
-				BizID:    100,
 				CreateBy: "zhangsan",
 				Provide:  ProvideAlert,
 				Data:     map[string]any{"host_name": "web-01", "cpu": float64(4)},
@@ -199,7 +198,7 @@ func TestClient_Submit(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := &fakeServer{submitFn: tc.submitFn}
-			client := newTestClient(t, srv)
+			client := newTestClient(t, srv, WithBizID(100))
 
 			gotTenant = -1
 			res, err := client.Submit(tc.ctx, tc.input)
@@ -582,16 +581,16 @@ func (s directoryStub) Invoke(ctx context.Context, method string, req, resp any,
 
 func TestClientBusinessID(t *testing.T) {
 	testCases := []struct {
-		name       string
-		explicitID int64
-		fixedID    int64
-		directory  bool
-		wantID     int64
-		wantCalls  int
+		name      string
+		fixedLast bool
+		fixedID   int64
+		directory bool
+		wantID    int64
+		wantCalls int
 	}{
 		{name: "按服务码查询 EIAM", directory: true, wantID: 42, wantCalls: 2},
 		{name: "不接入 EIAM 时使用固定来源", fixedID: 5000, wantID: 5000},
-		{name: "单次显式来源优先", explicitID: 7, fixedID: 5000, directory: true, wantID: 7},
+		{name: "固定来源可替换之前配置的 EIAM 来源", fixedLast: true, fixedID: 5000, directory: true, wantID: 5000},
 		{name: "带单号的提交需要来源"},
 	}
 
@@ -610,7 +609,10 @@ func TestClientBusinessID(t *testing.T) {
 				},
 			}
 			var eiamCalls int
-			opts := []ClientOption{WithDefaultTenant(7), WithBizID(tc.fixedID)}
+			opts := []ClientOption{WithDefaultTenant(7)}
+			if tc.fixedID != 0 && !tc.fixedLast {
+				opts = append(opts, WithBizID(tc.fixedID))
+			}
 			if tc.directory {
 				opts = append(opts, WithEIAMService(directoryStub{resolve: func(ctx context.Context, req *servicev1.ResolveServiceRequest) (int64, error) {
 					eiamCalls++
@@ -619,9 +621,12 @@ func TestClientBusinessID(t *testing.T) {
 					return 42, nil
 				}}, "headscale"))
 			}
+			if tc.fixedLast {
+				opts = append(opts, WithBizID(tc.fixedID))
+			}
 			client := newTestClient(t, srv, opts...)
 			got, err := client.Submit(context.Background(), SubmitInput{
-				BizID: tc.explicitID, Key: "node-12", Template: ByTemplateID(10), CreateBy: "headscale-webhook",
+				Key: "node-12", Template: ByTemplateID(10), CreateBy: "headscale-webhook",
 			})
 			if tc.wantID == 0 {
 				require.ErrorIs(t, err, ErrInvalidParameter)
@@ -629,13 +634,38 @@ func TestClientBusinessID(t *testing.T) {
 			}
 			require.NoError(t, err)
 			require.Equal(t, int64(99), got.ID)
-			ref := ByKey("node-12")
-			if tc.explicitID > 0 {
-				ref = ByBizKey(tc.explicitID, "node-12")
-			}
-			_, err = client.Inspect(context.Background(), ref)
+			_, err = client.Inspect(context.Background(), ByKey("node-12"))
 			require.NoError(t, err)
 			require.Equal(t, tc.wantCalls, eiamCalls)
 		})
 	}
+}
+
+func TestSubmitRetriesServiceLookupAfterTransientError(t *testing.T) {
+	calls := 0
+	directory := directoryStub{resolve: func(context.Context, *servicev1.ResolveServiceRequest) (int64, error) {
+		calls++
+		if calls == 1 {
+			return 0, status.Error(codes.Unavailable, "EIAM 暂不可用")
+		}
+		return 42, nil
+	}}
+	submits := 0
+	client := newTestClient(t, &fakeServer{
+		submitFn: func(_ context.Context, req *ticketv1.SubmitRequest) (*ticketv1.SubmitResponse, error) {
+			submits++
+			assert.EqualValues(t, 42, req.GetBizId())
+			return &ticketv1.SubmitResponse{Id: 99}, nil
+		},
+	}, WithDefaultTenant(7), WithEIAMService(directory, "headscale"))
+
+	req := SubmitInput{Key: "node-12", Template: ByTemplateID(10), CreateBy: "headscale-webhook"}
+	_, err := client.Submit(context.Background(), req)
+	require.True(t, IsRetryable(err), "实际错误: %v", err)
+	require.Zero(t, submits)
+
+	_, err = client.Submit(context.Background(), req)
+	require.NoError(t, err)
+	require.Equal(t, 2, calls)
+	require.Equal(t, 1, submits)
 }

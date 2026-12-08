@@ -10,17 +10,15 @@ import (
 	"github.com/Duke1616/eflow/pkg/sdk"
 )
 
-// SubmitTicket 展示以模板寻址键提交工单：
-// 无需关心模板自增 ID，表单数据直接传普通 map，且无需直接引入任何 proto 生成包。
+// SubmitTicket 使用模板键建单。客户端创建时须通过 WithEIAMService 或 WithBizID 设置业务来源。
 func SubmitTicket(client sdk.IClient) {
 	ctx := sdk.WithTenant(context.Background(), 7)
 
 	res, err := client.Submit(ctx, sdk.SubmitInput{
 		Template: sdk.ByTemplateKey("ecs-apply"),
 		Key:      "cmdb:host:1",
-		BizID:    100,
 		CreateBy: "zhangsan",
-		// 告警自动转单：ProvideAlert 且 Key、BizID 都填，平台侧才会做防重合并
+		// 告警按客户端业务来源和单号合并活跃工单。
 		Provide: sdk.ProvideAlert,
 		Data: map[string]any{
 			"host_name": "web-01",
@@ -51,7 +49,7 @@ func InspectAndPoll(ctx context.Context, client sdk.IClient, ticketID int64) {
 	defer ticker.Stop()
 
 	for {
-		// 也支持通过外部业务主键组合查询：sdk.ByBizKey(100, "cmdb:host:1")
+		// 已知业务单号时，也可以用 sdk.ByKey("cmdb:host:1") 查询。
 		ticket, err := client.Inspect(ctx, sdk.ByTicketID(ticketID))
 		switch {
 		case errors.Is(err, sdk.ErrTicketNotFound):
