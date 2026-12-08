@@ -676,7 +676,7 @@ func TestWithServicePassesServiceCodeToServer(t *testing.T) {
 	client := newTestClient(t, &fakeServer{
 		submitFn: func(_ context.Context, req *ticketv1.SubmitRequest) (*ticketv1.SubmitResponse, error) {
 			gotSubmit = req
-			return &ticketv1.SubmitResponse{Id: 101}, nil
+			return &ticketv1.SubmitResponse{Id: 101, Reused: true}, nil
 		},
 		inspectFn: func(_ context.Context, req *ticketv1.InspectRequest) (*ticketv1.InspectResponse, error) {
 			gotInspect = req
@@ -684,12 +684,13 @@ func TestWithServicePassesServiceCodeToServer(t *testing.T) {
 		},
 	}, WithDefaultTenant(2), WithService("headscale"))
 
-	_, err := client.Submit(context.Background(), SubmitInput{
+	res, err := client.Submit(context.Background(), SubmitInput{
 		Key:      "headscale-node-6",
 		Template: ByTemplateKey("headscale-node-admission"),
 		CreateBy: "headscale-webhook",
 	})
 	require.NoError(t, err)
+	assert.True(t, res.Reused)
 	assert.Equal(t, "headscale", gotSubmit.GetServiceCode())
 	assert.Zero(t, gotSubmit.GetBizId())
 

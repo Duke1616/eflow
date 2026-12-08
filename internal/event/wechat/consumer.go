@@ -86,7 +86,7 @@ func (c *WechatTicketConsumer) Consume(ctx context.Context) error {
 	}
 
 	// NOTE: 写入并初始化本地 Ticket 工单流转实例
-	_, err = c.svc.CreateBizTicket(ctx, domain.Ticket{
+	_, _, err = c.svc.CreateBizTicket(ctx, domain.Ticket{
 		CreateBy:   wUser.Username,
 		TemplateId: t.Id,
 		WorkflowId: t.WorkflowId,

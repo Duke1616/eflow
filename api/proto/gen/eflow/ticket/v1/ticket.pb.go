@@ -410,6 +410,7 @@ type SubmitResponse struct {
 	Key                string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`                                                           // 回显工单业务 Key，便于调用方把返回值与自己本地的单据号对齐
 	Status             TicketStatus           `protobuf:"varint,3,opt,name=status,proto3,enum=eflow.ticket.v1.TicketStatus" json:"status,omitempty"`                  // 建单后的即时状态（流程异步推进，通常仍是 START）
 	ProcessInstanceKey string                 `protobuf:"bytes,4,opt,name=process_instance_key,json=processInstanceKey,proto3" json:"process_instance_key,omitempty"` // 底层流程实例标识；尚未绑定时为空，可用 Inspect 查询最新状态
+	Reused             bool                   `protobuf:"varint,5,opt,name=reused,proto3" json:"reused,omitempty"`                                                    // 是否命中幂等/防重并返回已有工单（true=复用已有，false=本次新建）
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -470,6 +471,13 @@ func (x *SubmitResponse) GetProcessInstanceKey() string {
 		return x.ProcessInstanceKey
 	}
 	return ""
+}
+
+func (x *SubmitResponse) GetReused() bool {
+	if x != nil {
+		return x.Reused
+	}
+	return false
 }
 
 // 工单寻址条件：ticket_id 与 (biz_id, key) 二选一。
@@ -867,12 +875,13 @@ const file_eflow_ticket_v1_ticket_proto_rawDesc = "" +
 	"\x11notification_conf\x18\b \x01(\v2!.eflow.ticket.v1.NotificationConfR\x10notificationConf\x12!\n" +
 	"\ftemplate_key\x18\t \x01(\tR\vtemplateKeyB\f\n" +
 	"\n" +
-	"biz_source\"\x9b\x01\n" +
+	"biz_source\"\xb3\x01\n" +
 	"\x0eSubmitResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x125\n" +
 	"\x06status\x18\x03 \x01(\x0e2\x1d.eflow.ticket.v1.TicketStatusR\x06status\x120\n" +
-	"\x14process_instance_key\x18\x04 \x01(\tR\x12processInstanceKey\"\x8b\x01\n" +
+	"\x14process_instance_key\x18\x04 \x01(\tR\x12processInstanceKey\x12\x16\n" +
+	"\x06reused\x18\x05 \x01(\bR\x06reused\"\x8b\x01\n" +
 	"\x0eInspectRequest\x12\x1b\n" +
 	"\tticket_id\x18\x01 \x01(\x03R\bticketId\x12\x17\n" +
 	"\x06biz_id\x18\x02 \x01(\x03H\x00R\x05bizId\x12#\n" +

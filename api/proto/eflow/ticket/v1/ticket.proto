@@ -65,6 +65,7 @@ message SubmitResponse {
   string key = 2;                         // 回显工单业务 Key，便于调用方把返回值与自己本地的单据号对齐
   TicketStatus status = 3;                // 建单后的即时状态（流程异步推进，通常仍是 START）
   string process_instance_key = 4;        // 底层流程实例标识；尚未绑定时为空，可用 Inspect 查询最新状态
+  bool reused = 5;                        // 是否命中幂等/防重并返回已有工单（true=复用已有，false=本次新建）
 }
 
 // 工单寻址条件：ticket_id 与 (biz_id, key) 二选一。

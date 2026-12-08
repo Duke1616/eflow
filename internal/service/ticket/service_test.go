@@ -1114,8 +1114,9 @@ func TestCreateBizTicketReusesExistingWithoutStartingWorkflowAgain(t *testing.T)
 	existing.Status = domain.END
 	repo.EXPECT().CreateBizTicket(gomock.Any(), req).Return(existing, false, nil)
 
-	got, err := svc.CreateBizTicket(context.Background(), req)
+	got, isNew, err := svc.CreateBizTicket(context.Background(), req)
 	require.NoError(t, err)
+	assert.False(t, isNew)
 	require.Equal(t, existing, got)
 }
 
@@ -1151,11 +1152,12 @@ func TestCreateBizTicketResolvesCreateByFromWorkflowPolicy(t *testing.T) {
 	repo.EXPECT().CreateBizTicket(gomock.Any(), want).Return(created, false, nil)
 
 	svc := NewService(repo, nil, nil, wf, nil, userMock)
-	got, err := svc.CreateBizTicket(context.Background(), domain.Ticket{
+	got, isNew, err := svc.CreateBizTicket(context.Background(), domain.Ticket{
 		BizID: 17, Key: "headscale-node-6", WorkflowId: 3, TemplateId: 4,
 		Provide: domain.SYSTEM, CreateBy: "headscale-webhook",
 		Data: domain.TicketData{"username": "on_ce14d7"},
 	})
 	require.NoError(t, err)
+	assert.False(t, isNew)
 	assert.Equal(t, "luankz", got.CreateBy)
 }

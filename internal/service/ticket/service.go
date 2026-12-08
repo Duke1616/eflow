@@ -33,8 +33,8 @@ var ErrTaskAlreadyFinished = domain.ErrTaskAlreadyFinished
 
 // Service 工单核心业务服务接口
 type Service interface {
-	// CreateBizTicket 直接录入并创建一个带有业务场景属性的物理工单
-	CreateBizTicket(ctx context.Context, ticket domain.Ticket) (domain.Ticket, error)
+	// CreateBizTicket 直接录入并创建一个带有业务场景属性的物理工单，bool 返回是否为本次新建（false 表示幂等复用已有工单）
+	CreateBizTicket(ctx context.Context, ticket domain.Ticket) (domain.Ticket, bool, error)
 	// CreateTicket 创建工单实例并驱动流程引擎启动对应审批流实例
 	CreateTicket(ctx context.Context, req domain.Ticket) error
 	// GetByProcessInstance 根据流程实例唯一标识统一检索工单明细
@@ -99,9 +99,9 @@ func NewService(repo repository.TicketRepository, templateSvc templateSvc.Servic
 	}
 }
 
-func (s *ticketService) CreateBizTicket(ctx context.Context, ticket domain.Ticket) (domain.Ticket, error) {
+func (s *ticketService) CreateBizTicket(ctx context.Context, ticket domain.Ticket) (domain.Ticket, bool, error) {
 	if err := ticket.Validate(); err != nil {
-		return domain.Ticket{}, err
+		return domain.Ticket{}, false, err
 	}
 
 	// 领域规则收拢：若符合告警防重合并条件，检查是否存在流转中的同源工单
@@ -134,7 +134,7 @@ func (s *ticketService) CreateBizTicket(ctx context.Context, ticket domain.Ticke
 				}
 			}()
 
-			return existingTicket, nil
+			return existingTicket, false, nil
 		}
 	}
 
@@ -144,11 +144,11 @@ func (s *ticketService) CreateBizTicket(ctx context.Context, ticket domain.Ticke
 	// 创建新工单
 	bizTicket, created, err := s.repo.CreateBizTicket(ctx, ticket)
 	if err != nil {
-		return domain.Ticket{}, err
+		return domain.Ticket{}, false, err
 	}
 
 	if !created {
-		return bizTicket, nil
+		return bizTicket, false, nil
 	}
 
 	templateName := s.resolveTemplateName(ctx, ticket.TemplateId)
@@ -156,9 +156,9 @@ func (s *ticketService) CreateBizTicket(ctx context.Context, ticket domain.Ticke
 	err = s.sendGenerateFlowEvent(ctx, ticket, bizTicket.Id, templateName)
 	if err != nil {
 		_ = s.MarkProcessStartFailed(ctx, bizTicket.Id, err.Error())
-		return bizTicket, nil
+		return bizTicket, true, nil
 	}
-	return bizTicket, nil
+	return bizTicket, true, nil
 }
 
 // resolveTemplateName 安全获取模板展示名称，失败或未配置时平滑降级为兜底名称

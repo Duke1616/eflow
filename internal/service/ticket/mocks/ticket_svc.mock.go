@@ -57,12 +57,13 @@ func (mr *MockServiceMockRecorder) BindProcess(ctx, id, engineType, instanceID a
 }
 
 // CreateBizTicket mocks base method.
-func (m *MockService) CreateBizTicket(ctx context.Context, arg1 domain.Ticket) (domain.Ticket, error) {
+func (m *MockService) CreateBizTicket(ctx context.Context, arg1 domain.Ticket) (domain.Ticket, bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CreateBizTicket", ctx, arg1)
 	ret0, _ := ret[0].(domain.Ticket)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // CreateBizTicket indicates an expected call of CreateBizTicket.

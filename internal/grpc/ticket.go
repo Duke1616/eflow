@@ -138,7 +138,7 @@ func (s *TicketServer) submit(ctx context.Context, req *ticketv1.SubmitRequest) 
 		NotificationConf: toDomainNotificationConf(req.GetNotificationConf()),
 	}
 
-	created, err := s.svc.CreateBizTicket(ctx, ticket)
+	created, isNew, err := s.svc.CreateBizTicket(ctx, ticket)
 	if err != nil {
 		return nil, fmt.Errorf("创建工单失败: %w", err)
 	}
@@ -149,6 +149,7 @@ func (s *TicketServer) submit(ctx context.Context, req *ticketv1.SubmitRequest) 
 		elog.Int64("template_id", created.TemplateId),
 		elog.Int64("biz_id", created.BizID),
 		elog.String("key", created.Key),
+		elog.Any("reused", !isNew),
 		elog.String("process_instance", created.Process.DisplayID()),
 	)
 
@@ -157,6 +158,7 @@ func (s *TicketServer) submit(ctx context.Context, req *ticketv1.SubmitRequest) 
 		Key:                created.Key,
 		Status:             toProtoStatus(created.Status),
 		ProcessInstanceKey: toProtoProcessInstanceKey(created.Process),
+		Reused:             !isNew,
 	}, nil
 }
 

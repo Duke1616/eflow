@@ -262,6 +262,8 @@ type SubmitResult struct {
 	Key                string
 	Status             TicketStatus
 	ProcessInstanceKey string
+	// Reused 为 true 表示命中幂等或防重规则并返回已有工单，false 表示本次新建。
+	Reused bool
 }
 
 // PendingStep 当前挂起的人工待办步骤。
@@ -309,6 +311,7 @@ func toSubmitResult(pb *ticketv1.SubmitResponse) *SubmitResult {
 		Key:                pb.GetKey(),
 		Status:             TicketStatus(pb.GetStatus()),
 		ProcessInstanceKey: pb.GetProcessInstanceKey(),
+		Reused:             pb.GetReused(),
 	}
 }
 

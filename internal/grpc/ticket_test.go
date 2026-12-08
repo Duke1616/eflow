@@ -22,14 +22,14 @@ import (
 
 type mockTicketService struct {
 	ticketSvc.Service
-	createBizTicketFn func(ctx context.Context, ticket domain.Ticket) (domain.Ticket, error)
+	createBizTicketFn func(ctx context.Context, ticket domain.Ticket) (domain.Ticket, bool, error)
 }
 
-func (m *mockTicketService) CreateBizTicket(ctx context.Context, ticket domain.Ticket) (domain.Ticket, error) {
+func (m *mockTicketService) CreateBizTicket(ctx context.Context, ticket domain.Ticket) (domain.Ticket, bool, error) {
 	if m.createBizTicketFn != nil {
 		return m.createBizTicketFn(ctx, ticket)
 	}
-	return domain.Ticket{}, errors.New("not implemented")
+	return domain.Ticket{}, false, errors.New("not implemented")
 }
 
 type mockTemplateService struct {
@@ -144,7 +144,7 @@ func TestTicketServer_Submit(t *testing.T) {
 			}(),
 			mockTicket: func() *mockTicketService {
 				return &mockTicketService{
-					createBizTicketFn: func(_ context.Context, ticket domain.Ticket) (domain.Ticket, error) {
+					createBizTicketFn: func(_ context.Context, ticket domain.Ticket) (domain.Ticket, bool, error) {
 						assert.Equal(t, int64(10), ticket.TemplateId)
 						assert.Equal(t, int64(30), ticket.WorkflowId)
 						assert.Equal(t, "zhangsan", ticket.CreateBy)
@@ -152,7 +152,7 @@ func TestTicketServer_Submit(t *testing.T) {
 						assert.Equal(t, "fetcher:batch:100", ticket.Key)
 						assert.Equal(t, "拉取测试", ticket.Data["task_name"])
 						assert.Equal(t, domain.START, ticket.Status)
-						return domain.Ticket{Id: 999, Key: ticket.Key, Status: domain.START}, nil
+						return domain.Ticket{Id: 999, Key: ticket.Key, Status: domain.START}, true, nil
 					},
 				}
 			},
@@ -178,11 +178,11 @@ func TestTicketServer_Submit(t *testing.T) {
 			}(),
 			mockTicket: func() *mockTicketService {
 				return &mockTicketService{
-					createBizTicketFn: func(_ context.Context, ticket domain.Ticket) (domain.Ticket, error) {
+					createBizTicketFn: func(_ context.Context, ticket domain.Ticket) (domain.Ticket, bool, error) {
 						// 关键契约：以 key 建单时请求里没有 template_id，工单必须挂到解析出的真实模板上
 						assert.Equal(t, int64(2001), ticket.TemplateId)
 						assert.Equal(t, int64(55), ticket.WorkflowId)
-						return domain.Ticket{Id: 1000, Status: domain.START}, nil
+						return domain.Ticket{Id: 1000, Status: domain.START}, true, nil
 					},
 				}
 			},
@@ -215,12 +215,12 @@ func TestTicketServer_Submit(t *testing.T) {
 			}(),
 			mockTicket: func() *mockTicketService {
 				return &mockTicketService{
-					createBizTicketFn: func(_ context.Context, ticket domain.Ticket) (domain.Ticket, error) {
+					createBizTicketFn: func(_ context.Context, ticket domain.Ticket) (domain.Ticket, bool, error) {
 						assert.Equal(t, domain.ALERT, ticket.Provide)
 						assert.Equal(t, int64(66), ticket.NotificationConf.TemplateID)
 						assert.Equal(t, domain.ChannelLarkCard, ticket.NotificationConf.Channel)
 						assert.Equal(t, "P1", ticket.NotificationConf.TemplateParams["alert_level"])
-						return domain.Ticket{Id: 1001, Status: domain.START}, nil
+						return domain.Ticket{Id: 1001, Status: domain.START}, true, nil
 					},
 				}
 			},
@@ -280,8 +280,8 @@ func TestTicketServer_Submit(t *testing.T) {
 			req:  newRequest(),
 			mockTicket: func() *mockTicketService {
 				return &mockTicketService{
-					createBizTicketFn: func(context.Context, domain.Ticket) (domain.Ticket, error) {
-						return domain.Ticket{}, errors.New("connection refused")
+					createBizTicketFn: func(context.Context, domain.Ticket) (domain.Ticket, bool, error) {
+						return domain.Ticket{}, false, errors.New("connection refused")
 					},
 				}
 			},
@@ -312,7 +312,7 @@ func TestTicketServer_Submit(t *testing.T) {
 func TestTicketServer_SubmitEchoesProcessInstance(t *testing.T) {
 	server := NewTicketServer(
 		&mockTicketService{
-			createBizTicketFn: func(context.Context, domain.Ticket) (domain.Ticket, error) {
+			createBizTicketFn: func(context.Context, domain.Ticket) (domain.Ticket, bool, error) {
 				return domain.Ticket{
 					Id:     999,
 					Key:    "cmdb:host:1",
@@ -321,7 +321,7 @@ func TestTicketServer_SubmitEchoesProcessInstance(t *testing.T) {
 						EngineType: domain.EngineTypeFlowx,
 						InstanceID: domain.ID("snowflake-123"),
 					},
-				}, nil
+				}, true, nil
 			},
 		},
 		&mockTemplateService{
@@ -579,9 +579,9 @@ func TestTicketServer_ResolveServiceCode(t *testing.T) {
 	var gotBizID int64
 	server := NewTicketServer(
 		&mockTicketService{
-			createBizTicketFn: func(_ context.Context, ticket domain.Ticket) (domain.Ticket, error) {
+			createBizTicketFn: func(_ context.Context, ticket domain.Ticket) (domain.Ticket, bool, error) {
 				gotBizID = ticket.BizID
-				return domain.Ticket{Id: 1145, Key: ticket.Key, BizID: ticket.BizID, Status: domain.START}, nil
+				return domain.Ticket{Id: 1145, Key: ticket.Key, BizID: ticket.BizID, Status: domain.START}, false, nil
 			},
 		},
 		&mockTemplateService{
@@ -607,6 +607,7 @@ func TestTicketServer_ResolveServiceCode(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, int64(1145), resp.GetId())
+	assert.True(t, resp.GetReused())
 	assert.Equal(t, int64(17), gotBizID)
 
 	inspectResp, err := server.Inspect(tenantCtx(), &ticketv1.InspectRequest{
