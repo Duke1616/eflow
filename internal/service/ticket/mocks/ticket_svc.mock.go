@@ -263,3 +263,17 @@ func (mr *MockServiceMockRecorder) UpdateStatusByProcessInstance(ctx, instanceID
 	varargs := append([]any{ctx, instanceID, status}, wtime...)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateStatusByProcessInstance", reflect.TypeOf((*MockService)(nil).UpdateStatusByProcessInstance), varargs...)
 }
+
+// UpdateTitle mocks base method.
+func (m *MockService) UpdateTitle(ctx context.Context, ticketId int64, title string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateTitle", ctx, ticketId, title)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateTitle indicates an expected call of UpdateTitle.
+func (mr *MockServiceMockRecorder) UpdateTitle(ctx, ticketId, title any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateTitle", reflect.TypeOf((*MockService)(nil).UpdateTitle), ctx, ticketId, title)
+}

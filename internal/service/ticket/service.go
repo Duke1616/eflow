@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/Duke1616/eflow/internal/domain"
 	"github.com/Duke1616/eflow/internal/errs"
@@ -61,6 +62,8 @@ type Service interface {
 	GetTaskFormConfig(ctx context.Context, ticketId int64, taskId string, workflowId int64) (TaskFormConfig, error)
 	// GetRejectTargets 查询当前任务节点允许驳回的目标节点候选列表
 	GetRejectTargets(ctx context.Context, ticketId int64, taskId string) ([]domain.RejectTarget, error)
+	// UpdateTitle 重命名工单自定义标题
+	UpdateTitle(ctx context.Context, ticketId int64, title string) error
 }
 
 // TaskFormConfig 承载任务节点表单定义与当前工单的历史预填值
@@ -781,5 +784,23 @@ func (s *ticketService) sendAppendAlertNotification(ctx context.Context, existin
 			elog.String("channel", existingTicket.NotificationConf.Channel.String()))
 	}
 
+	return nil
+}
+
+func (s *ticketService) UpdateTitle(ctx context.Context, ticketId int64, title string) error {
+	trimmed := strings.TrimSpace(title)
+	if ticketId <= 0 || trimmed == "" {
+		return fmt.Errorf("%w: 工单 ID 或标题不能为空", domain.ErrInvalidParameter)
+	}
+	if len([]rune(trimmed)) > 255 {
+		return fmt.Errorf("%w: 工单标题长度不能超过 255 个字符", domain.ErrInvalidParameter)
+	}
+
+	if err := s.repo.UpdateTitle(ctx, ticketId, trimmed); err != nil {
+		if errors.Is(err, repository.ErrTicketNotFound) {
+			return errs.NotFound("TICKET_NOT_FOUND", fmt.Sprintf("工单不存在: %d", ticketId)).WithCause(err)
+		}
+		return fmt.Errorf("更新工单标题失败: %w", err)
+	}
 	return nil
 }

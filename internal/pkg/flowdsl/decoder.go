@@ -72,15 +72,16 @@ func castString(val any) string {
 // ─────────────────────────────────────────────────────────────────────────────
 
 type rawUserProp struct {
-	Name          string     `json:"name"`
-	Approved      []string   `json:"approved"`
-	Rule          Rule       `json:"rule"`
-	Type          Rule       `json:"type"`
-	TemplateField string     `json:"template_field"`
-	Assignees     []Assignee `json:"assignees"`
-	IsCosigned    bool       `json:"is_cosigned"`
-	IsCC          bool       `json:"is_cc"`
-	Fields        []Field    `json:"fields"`
+	Name          string         `json:"name"`
+	Approved      []string       `json:"approved"`
+	Rule          Rule           `json:"rule"`
+	Type          Rule           `json:"type"`
+	TemplateField string         `json:"template_field"`
+	Source        IdentitySource `json:"source"`
+	Assignees     []Assignee     `json:"assignees"`
+	IsCosigned    bool           `json:"is_cosigned"`
+	IsCC          bool           `json:"is_cc"`
+	Fields        []Field        `json:"fields"`
 }
 
 func (p *rawUserProp) toUserTaskConfig() *UserTaskConfig {
@@ -108,20 +109,21 @@ func (p *rawUserProp) toUserTaskConfig() *UserTaskConfig {
 	values := lo.Ternary(rule == TEMPLATE, []string{p.TemplateField}, p.Approved)
 	if rule != "" || len(values) > 0 {
 		cfg.Assignees = []Assignee{
-			{Rule: rule, Values: values},
+			{Rule: rule, Values: values, Source: p.Source},
 		}
 	}
 	return cfg
 }
 
 type rawAutoProp struct {
-	CodebookID         int64           `json:"codebook_id"`
-	RunnerID           int64           `json:"runner_id"`
-	NotifyMethod       []int64         `json:"notify_method"`
-	IsNotify           bool            `json:"is_notify"`
-	Schedule           *ScheduleConfig `json:"schedule"`
-	CompensationNodeID string          `json:"compensation_node_id"`
-	MaxExecutionSeconds int64          `json:"max_execution_seconds"`
+	CodebookID          int64           `json:"codebook_id"`
+	RunnerID            int64           `json:"runner_id"`
+	NotifyMethod        []int64         `json:"notify_method"`
+	IsNotify            bool            `json:"is_notify"`
+	NotifyAssignees     []Assignee      `json:"notify_assignees"`
+	Schedule            *ScheduleConfig `json:"schedule"`
+	CompensationNodeID  string          `json:"compensation_node_id"`
+	MaxExecutionSeconds int64           `json:"max_execution_seconds"`
 
 	// 历史遗留定时调度字段
 	IsTiming      bool   `json:"is_timing"`
@@ -138,6 +140,7 @@ func (p *rawAutoProp) toAutoTaskConfig() *AutoTaskConfig {
 		RunnerID:            p.RunnerID,
 		NotifyMethod:        p.NotifyMethod,
 		IsNotify:            p.IsNotify,
+		NotifyAssignees:     p.NotifyAssignees,
 		Schedule:            p.Schedule,
 		CompensationNodeID:  p.CompensationNodeID,
 		MaxExecutionSeconds: p.MaxExecutionSeconds,

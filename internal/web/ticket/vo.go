@@ -14,7 +14,14 @@ type InstanceID = idx.ID
 type CreateTicketReq struct {
 	TemplateId int64                  `json:"template_id"`
 	WorkflowId int64                  `json:"workflow_id"`
+	Title      string                 `json:"title,omitempty"`
 	Data       map[string]interface{} `json:"data"`
+}
+
+// RenameTicketTitleReq 重命名工单标题请求参数
+type RenameTicketTitleReq struct {
+	TicketID int64  `json:"ticket_id" validate:"required"`
+	Title    string `json:"title" validate:"required"`
 }
 
 type DetailProcessInstIdReq struct {
@@ -195,6 +202,7 @@ type TaskRecord struct {
 
 type Ticket struct {
 	Id                   int64                  `json:"id"`
+	Title                string                 `json:"title,omitempty"`
 	EngineType           string                 `json:"engine_type"`
 	TaskId               TaskID                 `json:"task_id"`
 	TemplateId           int64                  `json:"template_id"`

@@ -14,6 +14,7 @@ import (
 	userv1 "github.com/Duke1616/eflow/api/proto/gen/eiam/user/v1"
 	"github.com/Duke1616/eflow/internal/domain"
 	"github.com/Duke1616/eflow/internal/pkg/flowdsl"
+	"github.com/Duke1616/eflow/internal/pkg/identity"
 	"github.com/Duke1616/eflow/internal/pkg/notification"
 	"github.com/Duke1616/eflow/internal/pkg/rule"
 	engineSvc "github.com/Duke1616/eflow/internal/service/engine"
@@ -43,6 +44,8 @@ type Service interface {
 	PrepareCommonFields(info Info, data *NotificationData) []notification.Field
 	// ResolveAssignees 并发解析当前节点的审批人名单并自动同步注入
 	ResolveAssignees(ctx context.Context, info *Info, assignees []flowdsl.Assignee) ([]domain.User, error)
+	// ResolveUsersBySource 按指定身份标识来源（username / feishu.union_id / wechat.user_id 等）批量解析内部用户
+	ResolveUsersBySource(ctx context.Context, source flowdsl.IdentitySource, values []string) ([]domain.User, error)
 	// QueryUsersByUsernames 根据用户名批量获取用户领域实体（优先 EIAM 查询，失败时降级兜底）
 	QueryUsersByUsernames(ctx context.Context, usernames []string) []domain.User
 	// SafeGo 安全执行带 Panic 恢复机制的异步延时任务
@@ -282,10 +285,15 @@ type NotificationData struct {
 	Rules            []rule.Rule
 	StartUser        domain.User
 	TName            string
+	TitleTemplate    string // 流程开始节点配置的自定义标题模板
 }
 
 func (s *service) FetchRequiredData(ctx context.Context, info Info, nodes []*flowdsl.Node) (*NotificationData, error) {
-	var data NotificationData
+	policy := info.Workflow.FlowPolicy
+	data := NotificationData{
+		TitleTemplate: policy.TitleTemplate,
+	}
+
 	errGroup, ctx := errgroup.WithContext(ctx)
 
 	errGroup.Go(func() error {
@@ -301,24 +309,11 @@ func (s *service) FetchRequiredData(ctx context.Context, info Info, nodes []*flo
 	})
 
 	errGroup.Go(func() error {
-		resp, err := s.userSvc.QueryByUsernames(ctx, &userv1.QueryByUsernamesReq{
-			Usernames: []string{info.Ticket.CreateBy},
-		})
+		user, err := s.resolveStartUser(ctx, info.Ticket, policy)
 		if err != nil {
 			return err
 		}
-		if len(resp.Users) > 0 {
-			data.StartUser = domain.User{
-				Id:           resp.Users[0].Id,
-				Username:     resp.Users[0].Username,
-				DisplayName:  resp.Users[0].DisplayName,
-				Email:        resp.Users[0].Email,
-				Phone:        resp.Users[0].Phone,
-				LarkUserId:   resp.Users[0].LarkUserId,
-				WechatUserId: resp.Users[0].WechatUserId,
-				DepartmentId: resp.Users[0].DepartmentId,
-			}
-		}
+		data.StartUser = user
 		return nil
 	})
 
@@ -326,6 +321,51 @@ func (s *service) FetchRequiredData(ctx context.Context, info Info, nodes []*flo
 		return nil, err
 	}
 	return &data, nil
+}
+
+// resolveStartUser 解析工单真实发起人：若流程全局策略配置了表单字段映射则优先反查，失败或未配置时回退 CreateBy
+func (s *service) resolveStartUser(ctx context.Context, ticket domain.Ticket, policy domain.FlowPolicy) (domain.User, error) {
+	if policy.ApplicantField != "" {
+		if vals := s.extractTicketFieldValues(ticket.Data, policy.ApplicantField); len(vals) > 0 {
+			users, err := s.ResolveUsersBySource(ctx, flowdsl.IdentitySource(policy.ApplicantSource), vals)
+			if err == nil && len(users) > 0 {
+				return users[0], nil
+			}
+			s.logger.Warn("从表单字段解析真实发起人失败，降级使用工单 CreateBy",
+				elog.String("field", policy.ApplicantField),
+				elog.String("source", policy.ApplicantSource),
+				elog.FieldErr(err))
+		}
+	}
+
+	users, err := s.ResolveUsersBySource(ctx, flowdsl.IdentitySourceUsername, []string{ticket.CreateBy})
+	if err != nil {
+		return domain.User{}, err
+	}
+	if len(users) == 0 {
+		return domain.User{}, nil
+	}
+	return users[0], nil
+}
+
+// ResolveTicketTitle 按工单标题、流程自定义标题模板及真实发起人统一解析最终展示标题
+func ResolveTicketTitle(info Info, data *NotificationData) string {
+	var titleTpl, starterName, templateName string
+	if data != nil {
+		titleTpl = data.TitleTemplate
+		starterName = data.StartUser.DisplayName
+		templateName = data.TName
+	}
+	if starterName == "" {
+		starterName = info.Ticket.CreateBy
+	}
+	return rule.ResolveTicketTitle(titleTpl, rule.TitleContext{
+		TicketID:           info.Ticket.Id,
+		TicketTitle:        info.Ticket.Title,
+		StarterDisplayName: starterName,
+		TemplateName:       templateName,
+		TicketData:         info.Ticket.Data,
+	})
 }
 
 func (s *service) FetchTasksWithRetry(ctx context.Context, info Info) ([]Task, error) {
@@ -455,6 +495,24 @@ func (s *service) IsGlobalNotify(wf domain.Workflow) bool {
 	return true
 }
 
+var (
+	// leaderRuleSelectorMap 发起人/各级领导类规则到接收对象类型的统一映射
+	leaderRuleSelectorMap = map[flowdsl.Rule]notificationv1.RecipientSelectorType{
+		flowdsl.FOUNDER:    notificationv1.RecipientSelectorType_RECIPIENT_USER,
+		flowdsl.LEADER:     notificationv1.RecipientSelectorType_RECIPIENT_DEPARTMENT_LEADER,
+		flowdsl.MainLeader: notificationv1.RecipientSelectorType_RECIPIENT_SUPERVISING_LEADER,
+	}
+	// numericRuleSelectorMap 数值型组织/计划 ID 类规则的统一映射（消除重复 switch 分支）
+	numericRuleSelectorMap = map[flowdsl.Rule]struct {
+		selectorType notificationv1.RecipientSelectorType
+		label        string
+	}{
+		flowdsl.DEPARTMENT: {notificationv1.RecipientSelectorType_RECIPIENT_DEPARTMENT, "部门"},
+		flowdsl.TEAM:       {notificationv1.RecipientSelectorType_RECIPIENT_TEAM, "团队"},
+		flowdsl.OnCall:     {notificationv1.RecipientSelectorType_RECIPIENT_ONCALL, "值班计划"},
+	}
+)
+
 // buildRecipientSelectors 将 EFlow 的审批规则转换为 EAlert 通用接收对象。
 // 工单模板字段、流程发起人等仅在这里处理，EAlert 不感知这些业务概念。
 func (s *service) buildRecipientSelectors(ctx context.Context, info *Info,
@@ -464,103 +522,96 @@ func (s *service) buildRecipientSelectors(ctx context.Context, info *Info,
 	}
 	selectors := make([]*notificationv1.RecipientSelector, 0, len(assignees))
 	for _, assignee := range assignees {
-		if assignee.Rule == "" {
-			return nil, fmt.Errorf("审批规则类型不能为空")
+		selector, err := s.buildSingleSelector(ctx, info, assignee)
+		if err != nil {
+			return nil, err
 		}
-
-		switch assignee.Rule {
-		case flowdsl.APPOINT:
-			ids, err := s.userIDsByUsernames(ctx, assignee.Values)
-			if err != nil {
-				return nil, err
-			}
-			selectors = appendUserSelector(selectors, notificationv1.RecipientSelectorType_RECIPIENT_USER, ids)
-		case flowdsl.TEMPLATE:
-			usernames := lo.FlatMap(assignee.Values, func(field string, _ int) []string {
-				if value, ok := info.Ticket.Data[field]; ok {
-					return s.extractUsernamesFromField(field, value)
-				}
-				return nil
-			})
-			ids, err := s.userIDsByUsernames(ctx, usernames)
-			if err != nil {
-				return nil, err
-			}
-			selectors = appendUserSelector(selectors, notificationv1.RecipientSelectorType_RECIPIENT_USER, ids)
-		case flowdsl.FOUNDER, flowdsl.LEADER, flowdsl.MainLeader:
-			username := info.Ticket.CreateBy
-			if len(assignee.Values) > 0 && strings.TrimSpace(assignee.Values[0]) != "" {
-				username = assignee.Values[0]
-			}
-			if strings.TrimSpace(username) == "" {
-				return nil, fmt.Errorf("审批规则 %s 缺少发起人信息", assignee.Rule)
-			}
-			ids, err := s.userIDsByUsernames(ctx, []string{username})
-			if err != nil {
-				return nil, fmt.Errorf("解析发起人失败: %w", err)
-			}
-			typeName := notificationv1.RecipientSelectorType_RECIPIENT_USER
-			switch assignee.Rule {
-			case flowdsl.LEADER:
-				typeName = notificationv1.RecipientSelectorType_RECIPIENT_DEPARTMENT_LEADER
-			case flowdsl.MainLeader:
-				typeName = notificationv1.RecipientSelectorType_RECIPIENT_SUPERVISING_LEADER
-			}
-			selectors = appendUserSelector(selectors, typeName, ids)
-		case flowdsl.DEPARTMENT:
-			ids, err := parseRecipientIDs(assignee.Values)
-			if err != nil {
-				return nil, fmt.Errorf("解析部门 ID 失败: %w", err)
-			}
-			selectors = appendUserSelector(selectors, notificationv1.RecipientSelectorType_RECIPIENT_DEPARTMENT, ids)
-		case flowdsl.TEAM:
-			ids, err := parseRecipientIDs(assignee.Values)
-			if err != nil {
-				return nil, fmt.Errorf("解析团队 ID 失败: %w", err)
-			}
-			selectors = appendUserSelector(selectors, notificationv1.RecipientSelectorType_RECIPIENT_TEAM, ids)
-		case flowdsl.OnCall:
-			ids, err := parseRecipientIDs(assignee.Values)
-			if err != nil {
-				return nil, fmt.Errorf("解析值班计划 ID 失败: %w", err)
-			}
-			selectors = appendUserSelector(selectors, notificationv1.RecipientSelectorType_RECIPIENT_ONCALL, ids)
-		default:
-			return nil, fmt.Errorf("不支持的审批规则类型: %s", assignee.Rule)
+		if selector != nil {
+			selectors = append(selectors, selector)
 		}
 	}
 	return selectors, nil
 }
 
-func appendUserSelector(selectors []*notificationv1.RecipientSelector,
-	typeName notificationv1.RecipientSelectorType, ids []int64) []*notificationv1.RecipientSelector {
-	if len(ids) == 0 {
-		return selectors
+func (s *service) buildSingleSelector(ctx context.Context, info *Info, assignee flowdsl.Assignee) (*notificationv1.RecipientSelector, error) {
+	if assignee.Rule == "" {
+		return nil, fmt.Errorf("审批规则类型不能为空")
 	}
-	return append(selectors, &notificationv1.RecipientSelector{Type: typeName, TargetIds: ids})
+
+	if numericCfg, ok := numericRuleSelectorMap[assignee.Rule]; ok {
+		ids, err := parseRecipientIDs(assignee.Values)
+		if err != nil {
+			return nil, fmt.Errorf("解析%s ID 失败: %w", numericCfg.label, err)
+		}
+		return newRecipientSelector(numericCfg.selectorType, ids), nil
+	}
+
+	if leaderType, ok := leaderRuleSelectorMap[assignee.Rule]; ok {
+		username := info.Ticket.CreateBy
+		if len(assignee.Values) > 0 && strings.TrimSpace(assignee.Values[0]) != "" {
+			username = assignee.Values[0]
+		}
+		if strings.TrimSpace(username) == "" {
+			return nil, fmt.Errorf("审批规则 %s 缺少发起人信息", assignee.Rule)
+		}
+		ids, err := s.userIDsByUsernames(ctx, []string{username})
+		if err != nil {
+			return nil, fmt.Errorf("解析发起人失败: %w", err)
+		}
+		return newRecipientSelector(leaderType, ids), nil
+	}
+
+	switch assignee.Rule {
+	case flowdsl.APPOINT:
+		ids, err := s.userIDsByUsernames(ctx, assignee.Values)
+		if err != nil {
+			return nil, err
+		}
+		return newRecipientSelector(notificationv1.RecipientSelectorType_RECIPIENT_USER, ids), nil
+	case flowdsl.TEMPLATE:
+		rawValues := lo.FlatMap(identity.ExtractTemplateFields(assignee.Values), func(field string, _ int) []string {
+			return s.extractTicketFieldValues(info.Ticket.Data, field)
+		})
+		ids, err := s.userIDsBySource(ctx, assignee.EffectiveSource(), rawValues)
+		if err != nil {
+			return nil, err
+		}
+		return newRecipientSelector(notificationv1.RecipientSelectorType_RECIPIENT_USER, ids), nil
+	default:
+		return nil, fmt.Errorf("不支持的审批规则类型: %s", assignee.Rule)
+	}
+}
+
+func newRecipientSelector(typeName notificationv1.RecipientSelectorType, ids []int64) *notificationv1.RecipientSelector {
+	if len(ids) == 0 {
+		return nil
+	}
+	return &notificationv1.RecipientSelector{Type: typeName, TargetIds: ids}
+}
+
+func (s *service) extractTicketFieldValues(data domain.TicketData, field string) []string {
+	if value, ok := data[field]; ok {
+		return s.extractUsernamesFromField(field, value)
+	}
+	return nil
+}
+
+func (s *service) ResolveUsersBySource(ctx context.Context, source flowdsl.IdentitySource, values []string) ([]domain.User, error) {
+	return identity.ResolveUsers(ctx, s.userSvc, source, values)
+}
+
+func (s *service) userIDsBySource(ctx context.Context, source flowdsl.IdentitySource, values []string) ([]int64, error) {
+	users, err := s.ResolveUsersBySource(ctx, source, values)
+	if err != nil {
+		return nil, err
+	}
+	return lo.FilterMap(users, func(u domain.User, _ int) (int64, bool) {
+		return u.Id, u.Id > 0
+	}), nil
 }
 
 func (s *service) userIDsByUsernames(ctx context.Context, usernames []string) ([]int64, error) {
-	validNames := lo.Uniq(lo.FilterMap(usernames, func(u string, _ int) (string, bool) {
-		trimmed := strings.TrimSpace(u)
-		return trimmed, trimmed != ""
-	}))
-	if len(validNames) == 0 {
-		return nil, nil
-	}
-	response, err := s.userSvc.QueryByUsernames(ctx, &userv1.QueryByUsernamesReq{Usernames: validNames})
-	if err != nil {
-		return nil, fmt.Errorf("按用户名查询用户失败: %w", err)
-	}
-	if response == nil || response.GetErrorCode() != userv1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		return nil, fmt.Errorf("按用户名查询用户失败: %s", response.GetErrorMessage())
-	}
-	return lo.FilterMap(response.GetUsers(), func(user *userv1.User, _ int) (int64, bool) {
-		if user == nil || user.GetId() <= 0 {
-			return 0, false
-		}
-		return user.GetId(), true
-	}), nil
+	return s.userIDsBySource(ctx, flowdsl.IdentitySourceUsername, usernames)
 }
 
 func parseRecipientIDs(values []string) ([]int64, error) {
@@ -576,36 +627,18 @@ func parseRecipientIDs(values []string) ([]int64, error) {
 }
 
 func toDomainUsers(src []*userv1.User) []domain.User {
-	return lo.FilterMap(src, func(user *userv1.User, _ int) (domain.User, bool) {
-		if user == nil || user.GetId() <= 0 {
-			return domain.User{}, false
-		}
-		return domain.User{
-			Id: user.GetId(), DepartmentId: user.GetDepartmentId(), Username: user.GetUsername(),
-			DisplayName: user.GetDisplayName(), Email: user.GetEmail(), Phone: user.GetPhone(),
-			LarkUserId: user.GetLarkUserId(), WechatUserId: user.GetWechatUserId(),
-		}, true
-	})
+	return identity.ToDomainUsers(src)
 }
 
 func (s *service) extractUsernamesFromField(fieldName string, value interface{}) []string {
-	switch v := value.(type) {
-	case []string:
-		return v
-	case string:
-		return []string{v}
-	case []interface{}:
-		return lo.FilterMap(v, func(item interface{}, _ int) (string, bool) {
-			str, ok := item.(string)
-			return str, ok
-		})
-	default:
+	res := identity.ExtractStringSlice(value)
+	if res == nil && value != nil {
 		s.logger.Warn("模版字段类型不支持",
 			elog.String("field", fieldName),
 			elog.Any("type", fmt.Sprintf("%T", value)),
 			elog.Any("value", value))
-		return nil
 	}
+	return res
 }
 
 func UnmarshalNodes(wf domain.Workflow) ([]*flowdsl.Node, error) {

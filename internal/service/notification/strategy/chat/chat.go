@@ -3,7 +3,6 @@ package chat
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"strconv"
 	"time"
 
@@ -322,45 +321,28 @@ func (n *Notification) fetchChatData(ctx context.Context, info strategy.Info) (*
 	}, nil
 }
 
-var variableRegex = regexp.MustCompile(`{{(.*?)}}`)
-
-func (n *Notification) resolveTitle(rule string, info strategy.Info, data *chatContext) string {
-	return n.resolveDynamicString(rule, "{{creator}}发起的{{template}}执行结果", info, data)
+func (n *Notification) resolveTitle(tpl string, info strategy.Info, data *chatContext) string {
+	return n.resolveDynamicString(tpl, "{{creator}}发起的{{template}}执行结果", info, data)
 }
 
 // resolveChatName 解析动态群组名称
-func (n *Notification) resolveChatName(rule string, info strategy.Info, data *chatContext) string {
-	return n.resolveDynamicString(rule, fmt.Sprintf("【ECMDB】- %s", data.TName), info, data)
+func (n *Notification) resolveChatName(tpl string, info strategy.Info, data *chatContext) string {
+	return n.resolveDynamicString(tpl, fmt.Sprintf("【ECMDB】- %s", data.TName), info, data)
 }
 
-// resolveDynamicString 解析动态字符串 (支持变量替换)
+// resolveDynamicString 解析动态字符串（复用 rule.RenderTitleTemplate，消除重复正则与变量构建）
 func (n *Notification) resolveDynamicString(value, defaultVal string, info strategy.Info, data *chatContext) string {
 	target := value
 	if target == "" {
 		target = defaultVal
 	}
 
-	vars := map[string]string{
-		"ticket_id": fmt.Sprintf("%d", info.Ticket.Id),
-		"template":  data.TName,
-		"creator":   data.StartUser.DisplayName,
-	}
-
-	for k, v := range info.Ticket.Data {
-		vars["field."+k] = fmt.Sprintf("%v", v)
-	}
-
-	result := variableRegex.ReplaceAllStringFunc(target, func(match string) string {
-		res := variableRegex.FindStringSubmatch(match)
-		if len(res) < 2 {
-			return match
-		}
-		if val, ok := vars[res[1]]; ok {
-			return val
-		}
-		return match
+	result := rule.RenderTitleTemplate(target, rule.TitleContext{
+		TicketID:           info.Ticket.Id,
+		StarterDisplayName: data.StartUser.DisplayName,
+		TemplateName:       data.TName,
+		TicketData:         info.Ticket.Data,
 	})
-
 	if result == "" {
 		return defaultVal
 	}

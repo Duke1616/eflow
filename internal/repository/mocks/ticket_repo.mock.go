@@ -409,3 +409,17 @@ func (mr *MockTicketRepositoryMockRecorder) UpdateStatusByProcessInstance(ctx, i
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateStatusByProcessInstance", reflect.TypeOf((*MockTicketRepository)(nil).UpdateStatusByProcessInstance), ctx, instanceID, status, wtime)
 }
+
+// UpdateTitle mocks base method.
+func (m *MockTicketRepository) UpdateTitle(ctx context.Context, id int64, title string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateTitle", ctx, id, title)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// UpdateTitle indicates an expected call of UpdateTitle.
+func (mr *MockTicketRepositoryMockRecorder) UpdateTitle(ctx, id, title any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateTitle", reflect.TypeOf((*MockTicketRepository)(nil).UpdateTitle), ctx, id, title)
+}

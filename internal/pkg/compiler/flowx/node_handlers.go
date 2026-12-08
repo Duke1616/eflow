@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/Duke1616/eflow/internal/pkg/flowdsl"
+	"github.com/Duke1616/eflow/internal/pkg/identity"
 	"github.com/Duke1616/eflow/pkg/flowx/model"
 	"github.com/samber/lo"
 )
@@ -49,6 +50,11 @@ func (c *UserNodeConverter) Convert(_ *ConvertContext, node *flowdsl.Node) (mode
 		assignees = c.resolveAssignees(userCfg.Assignees)
 	}
 
+	hooks := make([]string, 0)
+	if lo.SomeBy(assignees, func(a string) bool { return strings.HasPrefix(a, "template:") }) {
+		hooks = append(hooks, "resolve_assignees")
+	}
+
 	nodeType := lo.Ternary(isCC, model.NodeCarbonCopy, model.NodeApproval)
 	signRule := lo.Ternary(isCosigned, model.SignAllPass, model.SignOneVote)
 
@@ -58,7 +64,7 @@ func (c *UserNodeConverter) Convert(_ *ConvertContext, node *flowdsl.Node) (mode
 		Type:      nodeType,
 		SignRule:  signRule,
 		Assignees: assignees,
-		Hooks:     make([]string, 0),
+		Hooks:     hooks,
 		Props:     make(map[string]any),
 	}
 
@@ -99,6 +105,11 @@ func (c *UserNodeConverter) resolveAssignees(assignees []flowdsl.Assignee) []str
 				if trimmed := strings.TrimSpace(val); trimmed != "" {
 					result = append(result, "dept:"+trimmed)
 				}
+			}
+		case flowdsl.TEMPLATE:
+			source := string(a.EffectiveSource())
+			for _, field := range identity.ExtractTemplateFields(a.Values) {
+				result = append(result, "template:"+source+":"+field)
 			}
 		default:
 			for _, val := range a.Values {

@@ -3,6 +3,7 @@ package ticket
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	userv1 "github.com/Duke1616/eflow/api/proto/gen/eiam/user/v1"
@@ -65,6 +66,10 @@ func (h *Handler) PrivateRoutes(server *gin.Engine) {
 	g.POST("/process/restart", h.Define("重新启动流程", "process_restart").
 		Group("工单中心/工单操作").
 		Bind(ginx.B[RestartProcessReq](h.RestartProcess)),
+	)
+	g.POST("/title/rename", h.Define("重命名工单标题", "rename_title").
+		Group("工单中心/工单操作").
+		Bind(ginx.B[RenameTicketTitleReq](h.RenameTitle)),
 	)
 	g.POST("/detail/process_inst_id", h.Define("工单详情", "get").
 		Group("工单中心/工单详情").
@@ -221,6 +226,17 @@ func (h *Handler) RestartProcess(ctx *ginx.Context, req RestartProcessReq) (ginx
 		return systemErrorResult, fmt.Errorf("重新启动流程失败: %w", err)
 	}
 	return ginx.Result{Msg: "流程已重新启动"}, nil
+}
+
+// RenameTitle 重命名指定工单的自定义标题。
+func (h *Handler) RenameTitle(ctx *ginx.Context, req RenameTicketTitleReq) (ginx.Result, error) {
+	if err := h.svc.UpdateTitle(ctx.Context, req.TicketID, req.Title); err != nil {
+		if res, errHandled := handleTaskOperationError(err); res.Code != 500 {
+			return res, errHandled
+		}
+		return systemErrorResult, fmt.Errorf("重命名工单标题失败: %w", err)
+	}
+	return ginx.Result{Msg: "重命名工单标题成功"}, nil
 }
 
 func (h *Handler) TodoAll(ctx *ginx.Context, req Todo) (ginx.Result, error) {
@@ -581,6 +597,7 @@ func toVoPriorComments(comments []domain.PriorComment) []PriorCommentVO {
 func (h *Handler) toDomain(req CreateTicketReq, username string) domain.Ticket {
 	return domain.Ticket{
 		CreateBy:   username,
+		Title:      strings.TrimSpace(req.Title),
 		TemplateId: req.TemplateId,
 		WorkflowId: req.WorkflowId,
 		Data:       req.Data,
@@ -616,6 +633,7 @@ func (h *Handler) toVoTicket(req domain.Ticket) Ticket {
 
 	return Ticket{
 		Id:                   req.Id,
+		Title:                req.Title,
 		EngineType:           req.Process.EngineType.String(),
 		TemplateId:           req.TemplateId,
 		Starter:              req.CreateBy,

@@ -107,9 +107,12 @@ const (
 
 // FlowPolicy 流程审批与流转治理策略配置
 type FlowPolicy struct {
-	AllowTransfer bool         `json:"allow_transfer"` // 是否允许转签工单给他人处理
-	AllowReject   bool         `json:"allow_reject"`   // 是否允许驳回操作
-	RejectModes   []RejectMode `json:"reject_modes"`   // 允许的驳回模式列表
+	AllowTransfer   bool         `json:"allow_transfer"`             // 是否允许转签工单给他人处理
+	AllowReject     bool         `json:"allow_reject"`               // 是否允许驳回操作
+	RejectModes     []RejectMode `json:"reject_modes"`               // 允许的驳回模式列表
+	TitleTemplate   string       `json:"title_template,omitempty"`   // 自定义工单标题模板（如 "{{starter}}发起的{{app}}申请"）
+	ApplicantField  string       `json:"applicant_field,omitempty"`  // 从表单提取真实发起人的字段 Key（解决 API Key 代发起场景）
+	ApplicantSource string       `json:"applicant_source,omitempty"` // 真实发起人字段的身份来源（空值默认 username）
 }
 
 // DefaultEasyflowPolicy 获取 easyflow 遗留引擎的默认受限策略（不支持转签与回退起点，仅允许否决终止）

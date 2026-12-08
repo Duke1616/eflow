@@ -18,9 +18,12 @@ type CreateReq struct {
 
 // FlowPolicyVO 流程审批与流转治理策略表现层模型
 type FlowPolicyVO struct {
-	AllowTransfer bool     `json:"allow_transfer"` // 是否允许转签工单
-	AllowReject   bool     `json:"allow_reject"`   // 是否允许驳回操作
-	RejectModes   []string `json:"reject_modes"`   // 允许的驳回模式: starter / history / terminate
+	AllowTransfer   bool     `json:"allow_transfer"`             // 是否允许转签工单
+	AllowReject     bool     `json:"allow_reject"`               // 是否允许驳回操作
+	RejectModes     []string `json:"reject_modes"`               // 允许的驳回模式: starter / history / terminate
+	TitleTemplate   string   `json:"title_template,omitempty"`   // 自定义工单标题模板
+	ApplicantField  string   `json:"applicant_field,omitempty"`  // 真实发起人表单字段 Key
+	ApplicantSource string   `json:"applicant_source,omitempty"` // 真实发起人身份来源
 }
 
 // Page 通用分页请求封装

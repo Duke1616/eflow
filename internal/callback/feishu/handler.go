@@ -422,7 +422,7 @@ func (h *larkCallbackHandler) withdraw(ctx context.Context, evt domain.ChannelAc
 		Channel:      notification.ChannelLarkCard,
 		Template: notification.Template{
 			Name:  domain.NotifyTypeProgress,
-			Title: rule.GenerateTitle(userInfo.DisplayName, t.Name),
+			Title: rule.ResolveTicketTitle("", rule.TitleContext{TicketID: fTicket.Id, TicketTitle: fTicket.Title, StarterDisplayName: userInfo.DisplayName, TemplateName: t.Name, TicketData: fTicket.Data}),
 			Fields: lo.Map(ruleFields, func(src rule.Field, _ int) notification.Field {
 				return notification.Field{
 					IsShort: src.IsShort,

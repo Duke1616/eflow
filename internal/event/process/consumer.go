@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 
+	userv1 "github.com/Duke1616/eflow/api/proto/gen/eiam/user/v1"
 	"github.com/Duke1616/eflow/internal/domain"
 	"github.com/Duke1616/eflow/internal/event"
+	"github.com/Duke1616/eflow/internal/pkg/identity"
 	"github.com/Duke1616/eflow/internal/service/engine"
 	ticketSvc "github.com/Duke1616/eflow/internal/service/ticket"
 	workflowSvc "github.com/Duke1616/eflow/internal/service/workflow"
@@ -21,6 +23,7 @@ type ProcessEventConsumer struct {
 	launcher    engine.IProcessLauncher
 	workFlowSvc workflowSvc.Service
 	ticketSvc   ticketSvc.Service
+	userSvc     userv1.UserServiceClient
 	consumer    mq.Consumer
 	logger      *elog.Component
 }
@@ -30,12 +33,14 @@ func NewProcessEventConsumer(
 	launcher engine.IProcessLauncher,
 	workFlowSvc workflowSvc.Service,
 	ticketSvc ticketSvc.Service,
+	userSvc userv1.UserServiceClient,
 	consumer mq.Consumer,
 ) *ProcessEventConsumer {
 	return &ProcessEventConsumer{
 		launcher:    launcher,
 		workFlowSvc: workFlowSvc,
 		ticketSvc:   ticketSvc,
+		userSvc:     userSvc,
 		consumer:    consumer,
 		logger:      elog.DefaultLogger,
 	}
@@ -84,10 +89,11 @@ func (c *ProcessEventConsumer) handleTask(ctx context.Context, evt event.TicketE
 		return fmt.Errorf("查询流程信息失败: %w", err)
 	}
 
-	// 2. 解码事件变量并显式装配关键工单上下文
+	// 2. 解码事件变量并显式装配关键工单上下文（支持从表单字段映射真实发起人）
 	variables := evt.DecodeVariables()
-	if ticket.CreateBy != "" {
-		domain.VarStarter.Set(&variables, ticket.CreateBy)
+	starter := identity.ResolveApplicantUsername(ctx, c.userSvc, flow.ResolveFlowPolicy(), ticket.Data, ticket.CreateBy)
+	if starter != "" {
+		domain.VarStarter.Set(&variables, starter)
 	}
 	if evt.Id > 0 {
 		domain.VarTicketID.Set(&variables, evt.Id)
@@ -111,7 +117,7 @@ func (c *ProcessEventConsumer) handleTask(ctx context.Context, evt event.TicketE
 		ProcessId:    flow.ProcessId,
 		Version:      latestVersion,
 		WorkflowName: flow.Name,
-		Starter:      ticket.CreateBy,
+		Starter:      starter,
 		Variables:    variables,
 	})
 	if err != nil {

@@ -1,6 +1,7 @@
 package ioc
 
 import (
+	userv1 "github.com/Duke1616/eflow/api/proto/gen/eiam/user/v1"
 	"github.com/Duke1616/eflow/internal/event"
 	"github.com/Duke1616/eflow/internal/event/process"
 	taskEvent "github.com/Duke1616/eflow/internal/event/task"
@@ -22,9 +23,10 @@ func InitProcessEventConsumer(
 	engine engine.IEngine,
 	workFlowSvc workflowSvc.Service,
 	ticketSvc ticketSvc.Service,
+	userSvc userv1.UserServiceClient,
 ) (*process.ProcessEventConsumer, error) {
 	consumer := mqx.NewResilientConsumer(q, event.CreateProcessEventName, "process_instance_starter")
-	return process.NewProcessEventConsumer(engine, workFlowSvc, ticketSvc, consumer), nil
+	return process.NewProcessEventConsumer(engine, workFlowSvc, ticketSvc, userSvc, consumer), nil
 }
 
 func InitExecuteResultConsumer(q mq.MQ, svc taskSvc.Service) (*taskEvent.ExecuteResultConsumer, error) {

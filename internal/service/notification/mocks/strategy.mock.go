@@ -432,6 +432,45 @@ func (c *MockServiceResolveAssigneesCall) DoAndReturn(f func(context.Context, *s
 	return c
 }
 
+// ResolveUsersBySource mocks base method.
+func (m *MockService) ResolveUsersBySource(ctx context.Context, source flowdsl.IdentitySource, values []string) ([]domain.User, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ResolveUsersBySource", ctx, source, values)
+	ret0, _ := ret[0].([]domain.User)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ResolveUsersBySource indicates an expected call of ResolveUsersBySource.
+func (mr *MockServiceMockRecorder) ResolveUsersBySource(ctx, source, values any) *MockServiceResolveUsersBySourceCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResolveUsersBySource", reflect.TypeOf((*MockService)(nil).ResolveUsersBySource), ctx, source, values)
+	return &MockServiceResolveUsersBySourceCall{Call: call}
+}
+
+// MockServiceResolveUsersBySourceCall wrap *gomock.Call
+type MockServiceResolveUsersBySourceCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockServiceResolveUsersBySourceCall) Return(arg0 []domain.User, arg1 error) *MockServiceResolveUsersBySourceCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockServiceResolveUsersBySourceCall) Do(f func(context.Context, flowdsl.IdentitySource, []string) ([]domain.User, error)) *MockServiceResolveUsersBySourceCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockServiceResolveUsersBySourceCall) DoAndReturn(f func(context.Context, flowdsl.IdentitySource, []string) ([]domain.User, error)) *MockServiceResolveUsersBySourceCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // SafeGo mocks base method.
 func (m *MockService) SafeGo(ctx context.Context, timeout time.Duration, fn func(context.Context)) {
 	m.ctrl.T.Helper()

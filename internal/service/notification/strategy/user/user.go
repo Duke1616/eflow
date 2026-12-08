@@ -10,7 +10,6 @@ import (
 	"github.com/Duke1616/eflow/internal/pkg/flowdsl"
 	"github.com/Duke1616/eflow/internal/pkg/notification"
 	"github.com/Duke1616/eflow/internal/pkg/notification/sender"
-	"github.com/Duke1616/eflow/internal/pkg/rule"
 	"github.com/Duke1616/eflow/internal/service/notification/strategy"
 	"github.com/gotomicro/ego/core/elog"
 	"github.com/samber/lo"
@@ -82,7 +81,7 @@ func (n *Notification) asyncSendNotification(ctx context.Context, info strategy.
 	}
 
 	// 2. 准备通知元数据（模板、标题、抄送自动处理）
-	template, title := n.prepareNotificationMetadata(ctx, node, data, tasks)
+	template, title := n.prepareNotificationMetadata(ctx, info, node, data, tasks)
 
 	// 3. 全局通知校验（确保抄送自动通过已执行后校验）
 	if ok := n.IsGlobalNotify(info.Workflow); !ok {
@@ -142,8 +141,8 @@ func (n *Notification) asyncSendNotification(ctx context.Context, info strategy.
 }
 
 func (n *Notification) prepareNotificationMetadata(ctx context.Context,
-	_ *flowdsl.Node, data *strategy.NotificationData, _ []strategy.Task) (domain.NotifyType, string) {
-	return domain.NotifyTypeApproval, rule.GenerateTitle(data.StartUser.DisplayName, data.TName)
+	info strategy.Info, _ *flowdsl.Node, data *strategy.NotificationData, _ []strategy.Task) (domain.NotifyType, string) {
+	return domain.NotifyTypeApproval, strategy.ResolveTicketTitle(info, data)
 }
 
 // sendAlertNotification 针对告警工单的特殊简化通知逻辑

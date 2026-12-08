@@ -72,10 +72,31 @@ const (
 	TEAM       Rule = "team"        // 所属团队成员
 )
 
+// IdentitySource 模板人员字段的身份标识来源类型
+type IdentitySource string
+
+const (
+	IdentitySourceUsername    IdentitySource = "username"        // 系统用户名（默认，兼容历史数据）
+	IdentitySourceFeishuUnion IdentitySource = "feishu.union_id" // 飞书 UnionID
+	IdentitySourceFeishuUser  IdentitySource = "feishu.user_id"  // 飞书 UserID
+	IdentitySourceWechatUser  IdentitySource = "wechat.user_id"  // 企业微信 UserID
+	IdentitySourceEmail       IdentitySource = "email"           // 邮箱
+	IdentitySourcePhone       IdentitySource = "phone"           // 手机号
+)
+
 // Assignee 审批人员分配规则
 type Assignee struct {
-	Rule   Rule     `json:"rule"`   // 分配策略
-	Values []string `json:"values"` // 目标参数值（工号、角色、部门标识等）
+	Rule   Rule           `json:"rule"`             // 分配策略
+	Values []string       `json:"values"`           // 目标参数值（工号、角色、部门标识、模板字段等）
+	Source IdentitySource `json:"source,omitempty"` // 模板字段值的身份来源类型（仅 rule=template 时生效）
+}
+
+// EffectiveSource 返回规范化后的身份来源（空值默认视为 username，兼容历史流程）
+func (a Assignee) EffectiveSource() IdentitySource {
+	if a.Source == "" {
+		return IdentitySourceUsername
+	}
+	return a.Source
 }
 
 // ContainsValue 判断分配规则是否包含指定值
@@ -176,13 +197,14 @@ type ScheduleConfig struct {
 
 // AutoTaskConfig 自动化节点专属执行规格（彻底移除废弃的 is_timing 等历史字段）
 type AutoTaskConfig struct {
-	CodebookID         int64           `json:"codebook_id"`                    // 绑定的自动化执行脚本 ID
-	RunnerID           int64           `json:"runner_id"`                      // 指定的执行节点 Runner ID
-	NotifyMethod       []int64         `json:"notify_method,omitempty"`        // 执行后通知渠道
-	IsNotify           bool            `json:"is_notify"`                      // 是否开启消息提醒
-	Schedule           *ScheduleConfig `json:"schedule,omitempty"`             // 任务延期或计划调度配置
-	CompensationNodeID string          `json:"compensation_node_id,omitempty"` // 撤回时的补偿冲正节点 ID
-	MaxExecutionSeconds int64          `json:"max_execution_seconds,omitempty"` // 任务最大执行超时时间（秒），<= 0 使用系统默认兜底
+	CodebookID          int64           `json:"codebook_id"`                     // 绑定的自动化执行脚本 ID
+	RunnerID            int64           `json:"runner_id"`                       // 指定的执行节点 Runner ID
+	NotifyMethod        []int64         `json:"notify_method,omitempty"`         // 执行后通知时机（1=归档汇总，2=即时通知）
+	IsNotify            bool            `json:"is_notify"`                       // 是否开启消息提醒
+	NotifyAssignees     []Assignee      `json:"notify_assignees,omitempty"`      // 状态通知接收人规则（为空时默认通知真实发起人）
+	Schedule            *ScheduleConfig `json:"schedule,omitempty"`              // 任务延期或计划调度配置
+	CompensationNodeID  string          `json:"compensation_node_id,omitempty"`  // 撤回时的补偿冲正节点 ID
+	MaxExecutionSeconds int64           `json:"max_execution_seconds,omitempty"` // 任务最大执行超时时间（秒），<= 0 使用系统默认兜底
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

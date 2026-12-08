@@ -59,6 +59,8 @@ type TicketRepository interface {
 	FindByBizIdAndKey(ctx context.Context, bizId int64, key string, status []domain.Status) (domain.Ticket, error)
 	// MergeTicketData 高效增量合并更新工单内已存盘的动态表单变量变量集
 	MergeTicketData(ctx context.Context, id int64, data map[string]interface{}) error
+	// UpdateTitle 更新工单自定义标题
+	UpdateTitle(ctx context.Context, id int64, title string) error
 	// CreateTaskForm 物理留存审批步骤所提交的控件表单字段快照记录
 	CreateTaskForm(ctx context.Context, taskId domain.ID, ticketId int64, fields []domain.FormValue) error
 	// FindTaskFormsBatch 批量依据步骤任务 ID 集合加载对应的节点表单数据映射
@@ -205,6 +207,10 @@ func (repo *ticketRepository) MergeTicketData(ctx context.Context, id int64, dat
 	return repo.dao.MergeTicketData(ctx, id, data)
 }
 
+func (repo *ticketRepository) UpdateTitle(ctx context.Context, id int64, title string) error {
+	return repo.dao.UpdateTitle(ctx, id, title)
+}
+
 // resolveInstanceStorage 根据引擎类型决议底层持久化存储形态
 func resolveInstanceStorage(proc domain.Process) (instID int, instKey string) {
 	if proc.EngineType == domain.EngineTypeFlowx {
@@ -225,6 +231,7 @@ func (repo *ticketRepository) toEntity(req domain.Ticket) dao.Ticket {
 		TenantID:             req.TenantID,
 		BizID:                req.BizID,
 		Key:                  req.Key,
+		Title:                req.Title,
 		TemplateId:           req.TemplateId,
 		Status:               req.Status.ToUint8(),
 		Provide:              req.Provide.ToUint8(),
@@ -276,6 +283,7 @@ func (repo *ticketRepository) toDomain(req dao.Ticket) domain.Ticket {
 		TenantID:             req.TenantID,
 		BizID:                req.BizID,
 		Key:                  req.Key,
+		Title:                req.Title,
 		TemplateId:           req.TemplateId,
 		Status:               domain.Status(req.Status),
 		Provide:              domain.Provide(req.Provide),

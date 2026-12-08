@@ -24,6 +24,7 @@ type Ticket struct {
 	TenantID int64  `gorm:"column:tenant_id;type:bigint;not null;index;uniqueIndex:uk_ticket_business_key,priority:1;index:idx_ticket_business_lookup,priority:1;comment:'多租户隔离标识'"`
 	BizID    int64  `gorm:"column:biz_id;type:bigint;index;uniqueIndex:uk_ticket_business_key,priority:2;index:idx_ticket_business_lookup,priority:2;comment:'EIAM 服务 ID'"`
 	Key      string `gorm:"column:key;type:varchar(64);index;index:idx_ticket_business_lookup,priority:3;comment:'服务内业务单号'"`
+	Title    string `gorm:"column:title;type:varchar(255);not null;default:'';comment:'工单自定义标题'"`
 	// 空值允许告警保留终态后重新建单的语义。
 	BusinessKey          *string                           `gorm:"column:business_key;type:varchar(64);uniqueIndex:uk_ticket_business_key,priority:3"`
 	TemplateId           int64                             `gorm:"column:template_id;type:bigint;not null;index;comment:'绑定工单模板ID'"`
@@ -102,6 +103,8 @@ type TicketDAO interface {
 	FindByBizIdAndKey(ctx context.Context, bizId int64, key string, status []int) (Ticket, error)
 	// MergeTicketData 高效利用原子更新将新表单属性合并至已持久化的 JSON 列中
 	MergeTicketData(ctx context.Context, id int64, data map[string]interface{}) error
+	// UpdateTitle 更新工单标题
+	UpdateTitle(ctx context.Context, id int64, title string) error
 }
 
 type gormTicketDAO struct {
@@ -513,4 +516,20 @@ func (g *gormTicketDAO) MergeTicketData(ctx context.Context, id int64, data map[
 			"utime": time.Now().UnixMilli(),
 		}).Error
 	})
+}
+
+func (g *gormTicketDAO) UpdateTitle(ctx context.Context, id int64, title string) error {
+	res := g.db.WithContext(ctx).Model(&Ticket{}).
+		Where("id = ?", id).
+		Updates(map[string]interface{}{
+			"title": title,
+			"utime": time.Now().UnixMilli(),
+		})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }

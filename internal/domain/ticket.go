@@ -143,6 +143,7 @@ type Ticket struct {
 	TenantID             int64            // 多租户隔离标识
 	BizID                int64            // EIAM 服务目录 ID
 	Key                  string           // 工单的唯一业务 Key (用以幂等校验等)
+	Title                string           // 工单自定义标题（为空时按流程模板或默认规则渲染）
 	TemplateId           int64            // 所关联的页面渲染模板 ID
 	WorkflowId           int64            // 所关联的工作流流程定义 ID
 	Data                 TicketData       // 用户在表单中填写的工单实时数据属性集合

@@ -62,6 +62,26 @@ func (mr *MockUserServiceClientMockRecorder) QueryById(ctx, in any, opts ...any)
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "QueryById", reflect.TypeOf((*MockUserServiceClient)(nil).QueryById), varargs...)
 }
 
+// QueryByIdentities mocks base method.
+func (m *MockUserServiceClient) QueryByIdentities(ctx context.Context, in *userv1.QueryByIdentitiesReq, opts ...grpc.CallOption) (*userv1.QueryUsersResp, error) {
+	m.ctrl.T.Helper()
+	varargs := []any{ctx, in}
+	for _, a := range opts {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "QueryByIdentities", varargs...)
+	ret0, _ := ret[0].(*userv1.QueryUsersResp)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// QueryByIdentities indicates an expected call of QueryByIdentities.
+func (mr *MockUserServiceClientMockRecorder) QueryByIdentities(ctx, in any, opts ...any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	varargs := append([]any{ctx, in}, opts...)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "QueryByIdentities", reflect.TypeOf((*MockUserServiceClient)(nil).QueryByIdentities), varargs...)
+}
+
 // QueryByIds mocks base method.
 func (m *MockUserServiceClient) QueryByIds(ctx context.Context, in *userv1.QueryByIdsReq, opts ...grpc.CallOption) (*userv1.QueryUsersResp, error) {
 	m.ctrl.T.Helper()
@@ -159,6 +179,21 @@ func (m *MockUserServiceServer) QueryById(arg0 context.Context, arg1 *userv1.Que
 func (mr *MockUserServiceServerMockRecorder) QueryById(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "QueryById", reflect.TypeOf((*MockUserServiceServer)(nil).QueryById), arg0, arg1)
+}
+
+// QueryByIdentities mocks base method.
+func (m *MockUserServiceServer) QueryByIdentities(arg0 context.Context, arg1 *userv1.QueryByIdentitiesReq) (*userv1.QueryUsersResp, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "QueryByIdentities", arg0, arg1)
+	ret0, _ := ret[0].(*userv1.QueryUsersResp)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// QueryByIdentities indicates an expected call of QueryByIdentities.
+func (mr *MockUserServiceServerMockRecorder) QueryByIdentities(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "QueryByIdentities", reflect.TypeOf((*MockUserServiceServer)(nil).QueryByIdentities), arg0, arg1)
 }
 
 // QueryByIds mocks base method.

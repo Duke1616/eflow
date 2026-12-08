@@ -291,18 +291,25 @@ func (h *Handler) toDomain(req CreateReq) domain.Workflow {
 	}
 
 	if req.FlowPolicy != nil {
-		res.FlowPolicy = domain.FlowPolicy{
-			AllowTransfer: req.FlowPolicy.AllowTransfer,
-			AllowReject:   req.FlowPolicy.AllowReject,
-			RejectModes: lo.Map(req.FlowPolicy.RejectModes, func(src string, _ int) domain.RejectMode {
-				return domain.RejectMode(src)
-			}),
-		}
+		res.FlowPolicy = toDomainFlowPolicy(req.FlowPolicy)
 	} else {
 		res.FlowPolicy = res.ResolveFlowPolicy()
 	}
 
 	return res
+}
+
+func toDomainFlowPolicy(vo *FlowPolicyVO) domain.FlowPolicy {
+	return domain.FlowPolicy{
+		AllowTransfer:   vo.AllowTransfer,
+		AllowReject:     vo.AllowReject,
+		TitleTemplate:   vo.TitleTemplate,
+		ApplicantField:  vo.ApplicantField,
+		ApplicantSource: vo.ApplicantSource,
+		RejectModes: lo.Map(vo.RejectModes, func(src string, _ int) domain.RejectMode {
+			return domain.RejectMode(src)
+		}),
+	}
 }
 
 func (h *Handler) toUpdateDomain(req UpdateReq) domain.Workflow {
@@ -319,13 +326,7 @@ func (h *Handler) toUpdateDomain(req UpdateReq) domain.Workflow {
 	}
 
 	if req.FlowPolicy != nil {
-		res.FlowPolicy = domain.FlowPolicy{
-			AllowTransfer: req.FlowPolicy.AllowTransfer,
-			AllowReject:   req.FlowPolicy.AllowReject,
-			RejectModes: lo.Map(req.FlowPolicy.RejectModes, func(src string, _ int) domain.RejectMode {
-				return domain.RejectMode(src)
-			}),
-		}
+		res.FlowPolicy = toDomainFlowPolicy(req.FlowPolicy)
 	} else {
 		res.FlowPolicy = res.ResolveFlowPolicy()
 	}
@@ -346,8 +347,11 @@ func (h *Handler) toWorkflowVo(req domain.Workflow) Workflow {
 		TemplateId:   req.TemplateId,
 		EngineType:   req.ResolveEngineType().String(),
 		FlowPolicy: &FlowPolicyVO{
-			AllowTransfer: policy.AllowTransfer,
-			AllowReject:   policy.AllowReject,
+			AllowTransfer:   policy.AllowTransfer,
+			AllowReject:     policy.AllowReject,
+			TitleTemplate:   policy.TitleTemplate,
+			ApplicantField:  policy.ApplicantField,
+			ApplicantSource: policy.ApplicantSource,
 			RejectModes: lo.Map(policy.RejectModes, func(src domain.RejectMode, _ int) string {
 				return string(src)
 			}),

@@ -2,6 +2,7 @@ package carbon_copy
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/Duke1616/eflow/internal/domain"
@@ -68,6 +69,9 @@ func (n *Notification) asyncHandleCarbonCopy(ctx context.Context, info strategy.
 	// 2. 发送消息
 	if n.IsGlobalNotify(info.Workflow) {
 		title := rule.GenerateCCTitle(data.StartUser.DisplayName, data.TName)
+		if info.Ticket.Title != "" {
+			title = fmt.Sprintf("[抄送] %s", info.Ticket.Title)
+		}
 		fields := n.PrepareCommonFields(info, data)
 
 		ns := lo.Map(tasks, func(src strategy.Task, _ int) notification.Notification {

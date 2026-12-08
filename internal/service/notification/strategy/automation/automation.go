@@ -73,23 +73,48 @@ func (n *Notification) Send(ctx context.Context, info strategy.Info) (notificati
 		return notification.NewErrorResponse(string(notification.ErrorCodeFetchDataFailed), err.Error()), fmt.Errorf("%w: %v", notification.ErrFetchData, err)
 	}
 
-	// 4. 发送消息（BuildAutomationOutputFields 内部已通过 AddRowSpacers 规范化双列换行排版）
+	// 4. 解析状态通知接收人：优先按自动化节点配置的 NotifyAssignees 解析，未配置时默认通知真实发起人
+	var receivers []domain.User
+	if len(autoCfg.NotifyAssignees) > 0 {
+		if resolved, resolveErr := n.ResolveAssignees(ctx, &info, autoCfg.NotifyAssignees); resolveErr == nil && len(resolved) > 0 {
+			receivers = resolved
+		}
+	}
+	if len(receivers) == 0 && (data.StartUser.Username != "" || data.StartUser.LarkUserId != "" || data.StartUser.WechatUserId != "") {
+		receivers = []domain.User{data.StartUser}
+	}
+
+	recipientIDs := lo.Uniq(lo.FilterMap(receivers, func(u domain.User, _ int) (string, bool) {
+		id := strategy.ResolveRecipientID(u, info.Channel)
+		return id, id != ""
+	}))
+	if len(recipientIDs) == 0 {
+		return notification.NewSuccessResponse(0, "接收人在当前渠道无收件标识，跳过发送"), nil
+	}
+
+	// 5. 构建消息并批量发送（BuildAutomationOutputFields 内部已通过 AddRowSpacers 规范化双列换行排版）
 	fields := strategy.BuildAutomationOutputFields(data.AutomationOutput)
-
-	msg := notification.Notification{
-		Channel:    notification.Channel(info.Channel),
-		Receiver:   strategy.ResolveRecipientID(data.StartUser, info.Channel),
-		WorkFlowID: info.Workflow.Id,
-		Template: notification.Template{
-			Name:     domain.NotifyTypeApproval,
-			Title:    rule.GenerateAutoTitle("你提交", data.TName),
-			Fields:   fields,
-			HideForm: true,
-		},
-	}
-	if msg.Receiver == "" {
-		return notification.NewSuccessResponse(0, "发起人在当前渠道无收件标识，跳过发送"), nil
+	title := rule.GenerateAutoTitle("你提交", data.TName)
+	if info.Ticket.Title != "" || data.TitleTemplate != "" {
+		title = fmt.Sprintf("%s自动化任务结果", strategy.ResolveTicketTitle(info, data))
 	}
 
-	return n.sender.Send(ctx, msg)
+	msgs := lo.Map(recipientIDs, func(receiver string, _ int) notification.Notification {
+		return notification.Notification{
+			Channel:    notification.Channel(info.Channel),
+			Receiver:   receiver,
+			WorkFlowID: info.Workflow.Id,
+			Template: notification.Template{
+				Name:     domain.NotifyTypeApproval,
+				Title:    title,
+				Fields:   fields,
+				HideForm: true,
+			},
+		}
+	})
+
+	if len(msgs) == 1 {
+		return n.sender.Send(ctx, msgs[0])
+	}
+	return n.sender.BatchSend(ctx, msgs)
 }

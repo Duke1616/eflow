@@ -47,7 +47,7 @@ func (s *Notification) Send(ctx context.Context, info strategy.Info) (notificati
 		return notification.NewErrorResponse(string(notification.ErrorCodeFetchDataFailed), err.Error()), err
 	}
 
-	title := rule.GenerateTitle(data.StartUser.DisplayName, data.TName)
+	title := strategy.ResolveTicketTitle(info, data)
 	fields := rule.GetFields(data.Rules, info.Ticket.Provide.ToUint8(), info.Ticket.Data)
 
 	msg := notification.Notification{

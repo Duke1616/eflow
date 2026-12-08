@@ -5,7 +5,7 @@
 > 💡 **联动包含机制**：当为角色分配某项操作权限时，系统将**自动附带拥有**其“联动包含”中的权限，无需管理员手动重复勾选（例如：勾选“修改用户”会自动附带拥有“用户详情”权限）。
 
 - **受控业务模块数**: 5
-- **受控权限点总数**: 51
+- **受控权限点总数**: 52
 
 
 ## 模块: 工单模板/执行单元路由 (`dispatch`)
@@ -31,22 +31,23 @@
 
 | 操作名称 | 完整权限码 | 作用域 | 归属类型 | 暴露状态 | 联动包含权限 | 宿主源码位置 |
 |:---|:---|:---|:---|:---|:---|:---|
-| 任务节点表单配置 | `ticket:manager:form_config` | 租户级 | 本级 | 正常 | 工单模板详情 · `ticket:template:get`<br>工单详情 · `ticket:manager:get` | `internal/web/ticket/handler.go` 行 126 |
-| 工单详情 | `ticket:manager:get` | 租户级 | 本级 | 正常 | 流程轨迹图 · `ticket:manager:graph`<br>流转时间线 · `ticket:manager:timeline`<br>`cmdb:tools:download` | `internal/web/ticket/handler.go` 行 69 |
+| 任务节点表单配置 | `ticket:manager:form_config` | 租户级 | 本级 | 正常 | 工单模板详情 · `ticket:template:get`<br>工单详情 · `ticket:manager:get` | `internal/web/ticket/handler.go` 行 130 |
+| 工单详情 | `ticket:manager:get` | 租户级 | 本级 | 正常 | 流程轨迹图 · `ticket:manager:graph`<br>流转时间线 · `ticket:manager:timeline`<br>`cmdb:tools:download` | `internal/web/ticket/handler.go` 行 73 |
 | 流程轨迹图 | `ticket:manager:graph` | 租户级 | 跨域 (workflow) | 正常 | - | `internal/web/workflow/handler.go` 行 76 |
-| 历史工单 | `ticket:manager:history` | 租户级 | 本级 | 正常 | 批量获取模板详情 · `ticket:template:view_by_ids`<br>工单详情 · `ticket:manager:get`<br>评价工单 · `ticket:manager:rate` | `internal/web/ticket/handler.go` 行 91 |
-| 我发起的工单 | `ticket:manager:my_start` | 租户级 | 本级 | 正常 | 批量获取模板详情 · `ticket:template:view_by_ids`<br>工单详情 · `ticket:manager:get` | `internal/web/ticket/handler.go` 行 97 |
-| 我的待办工单 | `ticket:manager:my_todo` | 租户级 | 本级 | 正常 | 批量获取模板详情 · `ticket:template:view_by_ids`<br>工单详情 · `ticket:manager:get` | `internal/web/ticket/handler.go` 行 86 |
-| 同意审批 | `ticket:manager:pass` | 租户级 | 本级 | 正常 | 任务节点表单配置 · `ticket:manager:form_config` | `internal/web/ticket/handler.go` 行 102 |
+| 历史工单 | `ticket:manager:history` | 租户级 | 本级 | 正常 | 批量获取模板详情 · `ticket:template:view_by_ids`<br>工单详情 · `ticket:manager:get`<br>评价工单 · `ticket:manager:rate` | `internal/web/ticket/handler.go` 行 95 |
+| 我发起的工单 | `ticket:manager:my_start` | 租户级 | 本级 | 正常 | 批量获取模板详情 · `ticket:template:view_by_ids`<br>工单详情 · `ticket:manager:get` | `internal/web/ticket/handler.go` 行 101 |
+| 我的待办工单 | `ticket:manager:my_todo` | 租户级 | 本级 | 正常 | 批量获取模板详情 · `ticket:template:view_by_ids`<br>工单详情 · `ticket:manager:get` | `internal/web/ticket/handler.go` 行 90 |
+| 同意审批 | `ticket:manager:pass` | 租户级 | 本级 | 正常 | 任务节点表单配置 · `ticket:manager:form_config` | `internal/web/ticket/handler.go` 行 106 |
 | 重新启动流程 | `ticket:manager:process_restart` | 租户级 | 本级 | 正常 | - | `internal/web/ticket/handler.go` 行 65 |
-| 评价工单 | `ticket:manager:rate` | 租户级 | 本级 | 静默 (不暴露) | - | `internal/web/ticket/handler.go` 行 121 |
-| 驳回审批 | `ticket:manager:reject` | 租户级 | 本级 | 正常 | 任务节点表单配置 · `ticket:manager:form_config` | `internal/web/ticket/handler.go` 行 107 |
-| 可驳回目标节点 | `ticket:manager:reject_targets` | 租户级 | 本级 | 正常 | 工单模板详情 · `ticket:template:get`<br>工单详情 · `ticket:manager:get` | `internal/web/ticket/handler.go` 行 131 |
-| 撤销工单 | `ticket:manager:revoke` | 租户级 | 本级 | 正常 | - | `internal/web/ticket/handler.go` 行 117 |
+| 评价工单 | `ticket:manager:rate` | 租户级 | 本级 | 静默 (不暴露) | - | `internal/web/ticket/handler.go` 行 125 |
+| 驳回审批 | `ticket:manager:reject` | 租户级 | 本级 | 正常 | 任务节点表单配置 · `ticket:manager:form_config` | `internal/web/ticket/handler.go` 行 111 |
+| 可驳回目标节点 | `ticket:manager:reject_targets` | 租户级 | 本级 | 正常 | 工单模板详情 · `ticket:template:get`<br>工单详情 · `ticket:manager:get` | `internal/web/ticket/handler.go` 行 135 |
+| 重命名工单标题 | `ticket:manager:rename_title` | 租户级 | 本级 | 正常 | - | `internal/web/ticket/handler.go` 行 69 |
+| 撤销工单 | `ticket:manager:revoke` | 租户级 | 本级 | 正常 | - | `internal/web/ticket/handler.go` 行 121 |
 | 提交工单 | `ticket:manager:submit` | 租户级 | 本级 | 正常 | 工单模板详情 · `ticket:template:get`<br>收藏状态变更 · `ticket:template:toggle_favorite`<br>模板收藏夹 · `ticket:template:view_favorite`<br>工单模板列表 · `ticket:template:view`<br>查询模板分组摘要 · `ticket:template:view_group_summary`<br>`cmdb:tools:upload` | `internal/web/ticket/handler.go` 行 59 |
-| 流转时间线 | `ticket:manager:timeline` | 租户级 | 本级 | 正常 | - | `internal/web/ticket/handler.go` 行 75 |
-| 所有待办工单 | `ticket:manager:todo` | 租户级 | 本级 | 正常 | 批量获取模板详情 · `ticket:template:view_by_ids`<br>工单详情 · `ticket:manager:get` | `internal/web/ticket/handler.go` 行 80 |
-| 转交审批人 | `ticket:manager:transfer` | 租户级 | 本级 | 正常 | `iam:user:view` | `internal/web/ticket/handler.go` 行 112 |
+| 流转时间线 | `ticket:manager:timeline` | 租户级 | 本级 | 正常 | - | `internal/web/ticket/handler.go` 行 79 |
+| 所有待办工单 | `ticket:manager:todo` | 租户级 | 本级 | 正常 | 批量获取模板详情 · `ticket:template:view_by_ids`<br>工单详情 · `ticket:manager:get` | `internal/web/ticket/handler.go` 行 84 |
+| 转交审批人 | `ticket:manager:transfer` | 租户级 | 本级 | 正常 | `iam:user:view` | `internal/web/ticket/handler.go` 行 116 |
 | 关联自动化任务 | `ticket:manager:view_tasks` | 租户级 | 跨域 (task) | 正常 | - | `internal/web/task/handler.go` 行 45 |
 
 ---
