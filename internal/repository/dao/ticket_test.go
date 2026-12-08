@@ -2,10 +2,13 @@ package dao
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/Duke1616/eflow/internal/domain"
+	"github.com/Duke1616/eiam/pkg/ctxutil"
+	"github.com/Duke1616/eiam/pkg/gormx"
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -262,4 +265,52 @@ func TestRevokeProcessBindingByKey_PreciseMatch(t *testing.T) {
 			assert.Equal(t, tc.expectedBoundKey, saved.ProcessInstanceKey)
 		})
 	}
+}
+
+func TestCreateBizTicketUsesTenantAndServiceKey(t *testing.T) {
+	db := setupTestDB(t)
+	require.NoError(t, db.Use(gormx.NewTenantPlugin()))
+	tickets := NewTicketDAO(db)
+
+	testCases := []struct {
+		name       string
+		tenant     int64
+		bizID      int64
+		provide    domain.Provide
+		wantCreate bool
+	}{
+		{"首次提交", 7, 42, domain.SYSTEM, true},
+		{"同租户同服务重试", 7, 42, domain.SYSTEM, false},
+		{"其他服务可以使用同一单号", 7, 43, domain.SYSTEM, true},
+		{"其他租户可以使用同一单号", 8, 42, domain.SYSTEM, true},
+		{"其他租户重试返回自己的工单", 8, 42, domain.SYSTEM, false},
+		{"告警仍由服务层合并活跃工单", 7, 42, domain.ALERT, true},
+	}
+
+	ids := map[[2]int64]int64{}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := ctxutil.WithTenantID(context.Background(), tc.tenant)
+			got, created, err := tickets.CreateBizTicket(ctx, Ticket{
+				BizID: tc.bizID, Key: "node-12", Provide: tc.provide.ToUint8(),
+			})
+			require.NoError(t, err)
+			require.Positive(t, got.Id)
+			require.Equal(t, tc.wantCreate, created)
+			address := [2]int64{tc.tenant, tc.bizID}
+			if created {
+				require.NotEqual(t, ids[address], got.Id)
+				ids[address] = got.Id
+				return
+			}
+			require.Equal(t, ids[address], got.Id)
+		})
+	}
+
+	tenantCtx := ctxutil.WithTenantID(context.Background(), 7)
+	id, err := tickets.CreateTicket(tenantCtx, Ticket{})
+	require.NoError(t, err)
+	got, err := tickets.Detail(tenantCtx, id)
+	require.NoError(t, err)
+	require.Equal(t, strconv.FormatInt(id, 10), got.Key)
 }

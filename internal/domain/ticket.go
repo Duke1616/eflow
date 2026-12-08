@@ -141,7 +141,7 @@ type TicketData = Variables
 type Ticket struct {
 	Id                   int64            // 工单实例 ID
 	TenantID             int64            // 多租户隔离标识
-	BizID                int64            // 外部关联的业务实体 ID
+	BizID                int64            // EIAM 服务目录 ID
 	Key                  string           // 工单的唯一业务 Key (用以幂等校验等)
 	TemplateId           int64            // 所关联的页面渲染模板 ID
 	WorkflowId           int64            // 所关联的工作流流程定义 ID

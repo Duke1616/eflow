@@ -16,7 +16,7 @@ var ErrTicketNotFound = gorm.ErrRecordNotFound
 // TicketRepository 工单数据访问仓库接口
 type TicketRepository interface {
 	// CreateBizTicket 插入一条带有外部关联场景和单号的物理工单
-	CreateBizTicket(ctx context.Context, ticket domain.Ticket) (domain.Ticket, error)
+	CreateBizTicket(ctx context.Context, ticket domain.Ticket) (domain.Ticket, bool, error)
 	// CreateTicket 插入一条基础物理工单并返回生成的主键 ID
 	CreateTicket(ctx context.Context, req domain.Ticket) (int64, error)
 	// DetailByProcessInstance 根据流程实例标识（自适应整型 ID 或字符串 Key）多态检索本地工单数据
@@ -79,9 +79,9 @@ func NewTicketRepository(dao dao.TicketDAO, taskForms dao.TaskFormDAO) TicketRep
 	}
 }
 
-func (repo *ticketRepository) CreateBizTicket(ctx context.Context, ticket domain.Ticket) (domain.Ticket, error) {
-	resp, err := repo.dao.CreateBizTicket(ctx, repo.toEntity(ticket))
-	return repo.toDomain(resp), err
+func (repo *ticketRepository) CreateBizTicket(ctx context.Context, ticket domain.Ticket) (domain.Ticket, bool, error) {
+	resp, created, err := repo.dao.CreateBizTicket(ctx, repo.toEntity(ticket))
+	return repo.toDomain(resp), created, err
 }
 
 func (repo *ticketRepository) CreateTicket(ctx context.Context, req domain.Ticket) (int64, error) {

@@ -132,9 +132,13 @@ func (s *ticketService) CreateBizTicket(ctx context.Context, ticket domain.Ticke
 	}
 
 	// 创建新工单
-	bizTicket, err := s.repo.CreateBizTicket(ctx, ticket)
+	bizTicket, created, err := s.repo.CreateBizTicket(ctx, ticket)
 	if err != nil {
 		return domain.Ticket{}, err
+	}
+
+	if !created {
+		return bizTicket, nil
 	}
 
 	templateName := s.resolveTemplateName(ctx, ticket.TemplateId)

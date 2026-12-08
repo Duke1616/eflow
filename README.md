@@ -342,7 +342,9 @@ res, err := client.Submit(ctx, sdk.SubmitInput{
 ```
 
 - `Data` 是普通 map，`structpb` 的构造与还原都在 SDK 内部完成，调用方无需直接引入 `ticketv1`。
-- 只有 `Provide=ProvideAlert` 且 `Key`、`BizID` 都填写时平台侧才做防重合并，否则同 `Key` 会重复建单。
+- `BizID` 填 EIAM 的服务目录 ID，`Key` 填该服务生成的稳定业务单号。普通工单在同租户下重复提交相同组合时返回原工单，告警继续合并到活跃工单。
+- 已接入 EIAM 的调用方使用 `sdk.WithEIAMService(conn, "注册服务码")`，由 SDK 通过 EIAM gRPC 解析。未接入 EIAM 的调用方使用 `sdk.WithBizID(id)`，ID 由 EFlow 管理方分配，避免与其他来源共用。单次请求的显式 `SubmitInput.BizID` 优先。
+- 普通工单重试时应复用同一业务单号。工单本身的数字 ID 用作本地工单及缺失单号的历史记录回填。
 - 建单成功后先保存 `res.ID`。`res.ProcessInstanceKey` 为空时，用 `Inspect` 确认流程仍在启动还是已失败。建单超时时可用 `ByBizKey` 核对是否已落库。
 - 工单客户端统一使用 `Submit` 和 `Inspect`。已部署的 `CreateTicket` 调用方需随服务升级迁移。
 
@@ -355,8 +357,7 @@ if err == nil && !ticket.IsTerminal() {
 }
 ```
 
-寻址支持 `ByTicketID(id)` 与 `ByBizKey(bizID, key)`；只给 `key` 会被拒绝——工单 key 在库内不保证唯一，
-只按 key 查会随机命中历史工单，这种"看起来能用"的行为在联调阶段最难排查。
+寻址支持 `ByTicketID(id)` 与 `ByBizKey(bizID, key)`。业务单号以来源为作用域，也可使用 `ByKey(key)` 复用客户端配置的业务来源。
 
 `CreateBy` 是原始账号（供回填调用方自身的用户体系），`CreateByName` 只是展示文案，两者刻意分列。
 

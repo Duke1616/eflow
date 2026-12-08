@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"unicode/utf8"
 
 	ticketv1 "github.com/Duke1616/eflow/api/proto/gen/eflow/ticket/v1"
 	"github.com/Duke1616/eflow/internal/domain"
@@ -98,6 +100,14 @@ func (s *TicketServer) submit(ctx context.Context, req *ticketv1.SubmitRequest) 
 		return nil, errs.BadRequest("INVALID_PARAMETER", "create_by 工单发起人不能为空")
 	}
 
+	key := strings.TrimSpace(req.GetKey())
+	if req.GetBizId() < 0 || ((key == "") != (req.GetBizId() == 0)) {
+		return nil, errs.BadRequest("INVALID_PARAMETER", "biz_id 与 key 需要同时填写")
+	}
+	if utf8.RuneCountInString(key) > 64 {
+		return nil, errs.BadRequest("INVALID_PARAMETER", "业务单号最多 64 个字符")
+	}
+
 	// NOTE: 统一以模板实际绑定的工作流为准，避免外部系统感知底层流程细节或传递过期的 workflow_id。
 	// 寻址（ID 或 key）、存在性与"模板是否已挂流程"的校验全部由 ResolveTemplate 一处收口
 	tpl, err := s.templateSvc.ResolveTemplate(ctx, req.GetTemplateId(), req.GetTemplateKey())
@@ -109,7 +119,7 @@ func (s *TicketServer) submit(ctx context.Context, req *ticketv1.SubmitRequest) 
 
 	ticket := domain.Ticket{
 		BizID: req.GetBizId(),
-		Key:   req.GetKey(),
+		Key:   key,
 		// 以 key 寻址时请求里没有 template_id，必须回填解析出的真实主键，否则工单与模板失联
 		TemplateId: tpl.Id,
 		WorkflowId: tpl.WorkflowId,
@@ -151,7 +161,7 @@ func (s *TicketServer) inspect(ctx context.Context, req *ticketv1.InspectRequest
 		return nil, err
 	}
 
-	trace, err := s.querySvc.TraceTicket(ctx, req.GetTicketId(), req.GetBizId(), req.GetKey())
+	trace, err := s.querySvc.TraceTicket(ctx, req.GetTicketId(), req.GetBizId(), strings.TrimSpace(req.GetKey()))
 	if err != nil {
 		return nil, err
 	}

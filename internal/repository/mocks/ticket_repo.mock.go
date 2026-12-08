@@ -102,12 +102,13 @@ func (mr *MockTicketRepositoryMockRecorder) CountTodo(ctx, userId, status any) *
 }
 
 // CreateBizTicket mocks base method.
-func (m *MockTicketRepository) CreateBizTicket(ctx context.Context, ticket domain.Ticket) (domain.Ticket, error) {
+func (m *MockTicketRepository) CreateBizTicket(ctx context.Context, ticket domain.Ticket) (domain.Ticket, bool, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CreateBizTicket", ctx, ticket)
 	ret0, _ := ret[0].(domain.Ticket)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // CreateBizTicket indicates an expected call of CreateBizTicket.

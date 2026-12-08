@@ -43,8 +43,8 @@ message NotificationConf {
 }
 
 message SubmitRequest {
-  int64 biz_id = 1;                       // 外部关联的业务实体 ID
-  string key = 2;                         // 工单的唯一业务 Key (用以幂等校验等)
+  int64 biz_id = 1;                       // EIAM 服务目录 ID
+  string key = 2;                         // 服务内稳定业务单号，与 biz_id 一起填写
   int64 template_id = 3;                  // 所关联的页面渲染模板 ID (系统将自动解析绑定的流程引擎版本)
   int64 workflow_id = 4 [deprecated = true]; // [已废弃] 调用方无需传递，由系统根据 template_id 自行解析工作流
   Provide provide = 5;                    // 工单来源渠道提供商
@@ -69,7 +69,7 @@ message SubmitResponse {
 // 避免为对外 convenience 引入全表扫描
 message InspectRequest {
   int64 ticket_id = 1;                    // 建单返回的工单实例 ID
-  int64 biz_id = 2;                       // 外部业务实体 ID，需与 key 组合使用
+  int64 biz_id = 2;                       // EIAM 服务目录 ID，需与 key 组合使用
   string key = 3;                         // 建单时调用方传入的工单业务 Key
 }
 
@@ -85,7 +85,7 @@ message PendingStep {
 message TicketInfo {
   int64 id = 1;                           // 工单实例 ID
   string key = 2;                         // 工单业务 Key
-  int64 biz_id = 3;                       // 外部关联业务实体 ID
+  int64 biz_id = 3;                       // EIAM 服务目录 ID
   int64 template_id = 4;                  // 关联模板 ID
   TicketStatus status = 5;                // 当前流转状态
   Provide provide = 6;                    // 工单来源

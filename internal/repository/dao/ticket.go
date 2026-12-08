@@ -3,6 +3,7 @@ package dao
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -19,10 +20,12 @@ import (
 
 // Ticket 工单记录实体
 type Ticket struct {
-	Id                   int64                             `gorm:"primaryKey;column:id;type:bigint;autoIncrement;comment:'工单自增ID'"`
-	TenantID             int64                             `gorm:"column:tenant_id;type:bigint;not null;index;comment:'多租户隔离标识'"`
-	BizID                int64                             `gorm:"column:biz_id;type:bigint;index;comment:'关联业务场景ID'"`
-	Key                  string                            `gorm:"column:key;type:varchar(64);index;comment:'工单业务唯一单据号Key'"`
+	Id       int64  `gorm:"primaryKey;column:id;autoIncrement;comment:'工单自增ID'"`
+	TenantID int64  `gorm:"column:tenant_id;type:bigint;not null;index;uniqueIndex:uk_ticket_business_key,priority:1;index:idx_ticket_business_lookup,priority:1;comment:'多租户隔离标识'"`
+	BizID    int64  `gorm:"column:biz_id;type:bigint;index;uniqueIndex:uk_ticket_business_key,priority:2;index:idx_ticket_business_lookup,priority:2;comment:'EIAM 服务 ID'"`
+	Key      string `gorm:"column:key;type:varchar(64);index;index:idx_ticket_business_lookup,priority:3;comment:'服务内业务单号'"`
+	// 空值允许告警保留终态后重新建单的语义。
+	BusinessKey          *string                           `gorm:"column:business_key;type:varchar(64);uniqueIndex:uk_ticket_business_key,priority:3"`
 	TemplateId           int64                             `gorm:"column:template_id;type:bigint;not null;index;comment:'绑定工单模板ID'"`
 	WorkflowId           int64                             `gorm:"column:workflow_id;type:bigint;not null;index;comment:'绑定工作流流程ID'"`
 	EngineType           string                            `gorm:"column:engine_type;type:varchar(32);not null;default:'easy-workflow';index;comment:'流程引擎类型(easy-workflow/flowx)'"`
@@ -51,7 +54,7 @@ type NotificationConf struct {
 // TicketDAO 工单物理数据访问接口
 type TicketDAO interface {
 	// CreateBizTicket 在 DB 中物理持久化一条带有外部场景属性和唯一键值的工单记录
-	CreateBizTicket(ctx context.Context, ticket Ticket) (Ticket, error)
+	CreateBizTicket(ctx context.Context, ticket Ticket) (Ticket, bool, error)
 	// CreateTicket 在 DB 中物理持久化一条基础工单并返回自增主键 ID
 	CreateTicket(ctx context.Context, req Ticket) (int64, error)
 	// DetailByProcessInstId 依据绑定的工作流引擎流程实例 ID 从物理表获取单据
@@ -95,7 +98,7 @@ type TicketDAO interface {
 	ListTodo(ctx context.Context, userId string, status []int, offset, limit int64) ([]Ticket, error)
 	// CountTodo 使用与 ListTodo 相同的 PBAC 和查询条件统计待办工单总数。
 	CountTodo(ctx context.Context, userId string, status []int) (int64, error)
-	// FindByBizIdAndKey 依据场景 ID、单据号和允许的状态列表查找满足条件的唯一活跃工单记录
+	// FindByBizIdAndKey 按服务来源、业务单号和可选的状态列表检索工单
 	FindByBizIdAndKey(ctx context.Context, bizId int64, key string, status []int) (Ticket, error)
 	// MergeTicketData 高效利用原子更新将新表单属性合并至已持久化的 JSON 列中
 	MergeTicketData(ctx context.Context, id int64, data map[string]interface{}) error
@@ -111,18 +114,49 @@ func NewTicketDAO(db *gorm.DB) TicketDAO {
 	}
 }
 
-func (g *gormTicketDAO) CreateBizTicket(ctx context.Context, ticket Ticket) (Ticket, error) {
-	now := time.Now().UnixMilli()
-	ticket.Ctime, ticket.Utime = now, now
-	err := g.db.WithContext(ctx).Create(&ticket).Error
-	return ticket, err
+func (g *gormTicketDAO) CreateBizTicket(ctx context.Context, ticket Ticket) (Ticket, bool, error) {
+	if ticket.BizID > 0 && ticket.Key != "" && !domain.Provide(ticket.Provide).IsAlert() {
+		ticket.BusinessKey = &ticket.Key
+	}
+	if err := g.createTicket(ctx, &ticket); err != nil {
+		if ticket.BusinessKey == nil || !(errors.Is(err, gorm.ErrDuplicatedKey) || isDuplicateKeyErr(err)) {
+			return Ticket{}, false, fmt.Errorf("写入业务工单失败: %w", err)
+		}
+		var existing Ticket
+		findErr := g.db.WithContext(ctx).
+			Where("biz_id = ? AND business_key = ?", ticket.BizID, ticket.Key).
+			First(&existing).Error
+		if findErr != nil {
+			return Ticket{}, false, fmt.Errorf("读取重复提交的工单失败: %w", findErr)
+		}
+		return existing, false, nil
+	}
+	return ticket, true, nil
 }
 
 func (g *gormTicketDAO) CreateTicket(ctx context.Context, req Ticket) (int64, error) {
+	if err := g.createTicket(ctx, &req); err != nil {
+		return 0, fmt.Errorf("写入工单失败: %w", err)
+	}
+	return req.Id, nil
+}
+
+func (g *gormTicketDAO) createTicket(ctx context.Context, ticket *Ticket) error {
 	now := time.Now().UnixMilli()
-	req.Ctime, req.Utime = now, now
-	err := g.db.WithContext(ctx).Create(&req).Error
-	return req.Id, err
+	ticket.Ctime, ticket.Utime = now, now
+	db := g.db.WithContext(ctx)
+	if ticket.Key != "" {
+		return db.Create(ticket).Error
+	}
+
+	// 内部工单由数据库分配 ID，写入与回填须一起提交。
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(ticket).Error; err != nil {
+			return err
+		}
+		ticket.Key = strconv.FormatInt(ticket.Id, 10)
+		return tx.Model(ticket).UpdateColumn("key", ticket.Key).Error
+	})
 }
 
 func (g *gormTicketDAO) DetailByProcessInstId(ctx context.Context, instanceId int) (Ticket, error) {
@@ -454,7 +488,7 @@ func (g *gormTicketDAO) FindByBizIdAndKey(ctx context.Context, bizId int64, key 
 	if len(status) > 0 {
 		query = query.Where("status IN ?", status)
 	}
-	err := query.Order("ctime desc").First(&res).Error
+	err := query.Order("ctime desc, id desc").First(&res).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return Ticket{}, nil
 	}

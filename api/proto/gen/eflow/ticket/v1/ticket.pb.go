@@ -255,8 +255,8 @@ func (x *NotificationConf) GetChannel() Channel {
 
 type SubmitRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
-	BizId      int64                  `protobuf:"varint,1,opt,name=biz_id,json=bizId,proto3" json:"biz_id,omitempty"`                // 外部关联的业务实体 ID
-	Key        string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`                                  // 工单的唯一业务 Key (用以幂等校验等)
+	BizId      int64                  `protobuf:"varint,1,opt,name=biz_id,json=bizId,proto3" json:"biz_id,omitempty"`                // EIAM 服务目录 ID
+	Key        string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`                                  // 服务内稳定业务单号，与 biz_id 一起填写
 	TemplateId int64                  `protobuf:"varint,3,opt,name=template_id,json=templateId,proto3" json:"template_id,omitempty"` // 所关联的页面渲染模板 ID (系统将自动解析绑定的流程引擎版本)
 	// Deprecated: Marked as deprecated in eflow/ticket/v1/ticket.proto.
 	WorkflowId       int64             `protobuf:"varint,4,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`                  // [已废弃] 调用方无需传递，由系统根据 template_id 自行解析工作流
@@ -440,7 +440,7 @@ func (x *SubmitResponse) GetProcessInstanceKey() string {
 type InspectRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TicketId      int64                  `protobuf:"varint,1,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"` // 建单返回的工单实例 ID
-	BizId         int64                  `protobuf:"varint,2,opt,name=biz_id,json=bizId,proto3" json:"biz_id,omitempty"`          // 外部业务实体 ID，需与 key 组合使用
+	BizId         int64                  `protobuf:"varint,2,opt,name=biz_id,json=bizId,proto3" json:"biz_id,omitempty"`          // EIAM 服务目录 ID，需与 key 组合使用
 	Key           string                 `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`                            // 建单时调用方传入的工单业务 Key
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -578,7 +578,7 @@ type TicketInfo struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Id                 int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`                                                             // 工单实例 ID
 	Key                string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`                                                            // 工单业务 Key
-	BizId              int64                  `protobuf:"varint,3,opt,name=biz_id,json=bizId,proto3" json:"biz_id,omitempty"`                                          // 外部关联业务实体 ID
+	BizId              int64                  `protobuf:"varint,3,opt,name=biz_id,json=bizId,proto3" json:"biz_id,omitempty"`                                          // EIAM 服务目录 ID
 	TemplateId         int64                  `protobuf:"varint,4,opt,name=template_id,json=templateId,proto3" json:"template_id,omitempty"`                           // 关联模板 ID
 	Status             TicketStatus           `protobuf:"varint,5,opt,name=status,proto3,enum=eflow.ticket.v1.TicketStatus" json:"status,omitempty"`                   // 当前流转状态
 	Provide            Provide                `protobuf:"varint,6,opt,name=provide,proto3,enum=eflow.ticket.v1.Provide" json:"provide,omitempty"`                      // 工单来源

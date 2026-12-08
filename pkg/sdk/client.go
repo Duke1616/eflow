@@ -2,13 +2,16 @@ package sdk
 
 import (
 	"context"
+	"fmt"
 	"io"
 
 	ticketv1 "github.com/Duke1616/eflow/api/proto/gen/eflow/ticket/v1"
+	servicev1 "github.com/Duke1616/eflow/api/proto/gen/eiam/service/v1"
 	grpcpkg "github.com/Duke1616/etask/pkg/grpc"
 	"github.com/Duke1616/etask/pkg/grpc/registry"
 	clientv3 "go.etcd.io/etcd/client/v3"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 )
 
 // IClient 定义 eflow 工单服务客户端契约，便于调用方在单测中 Mock 或替换实现。
@@ -35,6 +38,22 @@ func WithDefaultTenant(tenantID int64) ClientOption {
 	}
 }
 
+// WithBizID 设置未对接 EIAM 时使用的固定业务来源 ID。
+func WithBizID(id int64) ClientOption {
+	return func(c *Client) {
+		c.bizID = id
+	}
+}
+
+// WithEIAMService 通过 EIAM gRPC 按注册服务码解析业务来源 ID。
+// 连接应配置 EIAM 所需的鉴权与租户拦截器，由调用方负责关闭。
+func WithEIAMService(conn grpc.ClientConnInterface, code string) ClientOption {
+	return func(c *Client) {
+		c.directory = servicev1.NewServiceDirectoryClient(conn)
+		c.serviceCode = code
+	}
+}
+
 // WithGRPCOptions 透传 etask 的 gRPC 连接选项（如 grpcpkg.WithTimeout、grpcpkg.WithDialOption），
 // 仅在 NewClientWithConfig 与 NewClientWithEtcd 等自建连接入口中生效。
 func WithGRPCOptions(opts ...grpcpkg.ClientOption) ClientOption {
@@ -52,6 +71,9 @@ type Client struct {
 	svc           ticketv1.TicketServiceClient
 	closer        io.Closer
 	defaultTenant int64
+	bizID         int64
+	directory     servicev1.ServiceDirectoryClient
+	serviceCode   string
 	dialOpts      []grpcpkg.ClientOption
 }
 
@@ -142,8 +164,8 @@ func (c *Client) Close() error {
 // Submit 提交并创建工单，驱动底层流程启动。
 //
 // 返回的错误一律先经 FromStatus 归一化，调用方可直接用 errors.Is 比对本包哨兵或 IsReason 判定分支。
-// 幂等口径：仅当 Provide 为 ProvideAlert 且同时填写了 Key 与 BizID 时，服务端才会复用流转中的同源工单；
-// 其余来源重复调用会建出重复工单，重试前建议先用 Inspect 确认。
+// 普通工单使用同一租户、BizID 和 Key 重复提交时会返回已有工单。
+// 告警工单沿用活跃工单追加通知的语义。
 func (c *Client) Submit(ctx context.Context, in SubmitInput) (*SubmitResult, error) {
 	ctx, err := c.resolveContext(ctx)
 	if err != nil {
@@ -153,6 +175,14 @@ func (c *Client) Submit(ctx context.Context, in SubmitInput) (*SubmitResult, err
 	req, err := in.toProto()
 	if err != nil {
 		return nil, err
+	}
+
+	if req.GetBizId() == 0 && req.GetKey() != "" {
+		bizID, err := c.resolveBizID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		req.BizId = bizID
 	}
 
 	resp, err := c.svc.Submit(ctx, req)
@@ -169,6 +199,14 @@ func (c *Client) Inspect(ctx context.Context, ref TicketRef) (*Ticket, error) {
 		return nil, err
 	}
 
+	if ref.useDefaultBizID {
+		bizID, err := c.resolveBizID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ref.bizID = bizID
+	}
+
 	if err := ref.validate(); err != nil {
 		return nil, err
 	}
@@ -182,6 +220,25 @@ func (c *Client) Inspect(ctx context.Context, ref TicketRef) (*Ticket, error) {
 		return nil, FromStatus(err)
 	}
 	return toTicket(resp.GetTicket()), nil
+}
+
+func (c *Client) resolveBizID(ctx context.Context) (int64, error) {
+	if c.bizID > 0 {
+		return c.bizID, nil
+	}
+	if c.directory == nil {
+		return 0, &Error{Code: codes.InvalidArgument, Reason: ReasonInvalidParameter,
+			Message: "使用业务单号时请通过 EIAM 服务目录、WithBizID 或 SubmitInput.BizID 指定业务来源"}
+	}
+	reply, err := c.directory.ResolveService(ctx, &servicev1.ResolveServiceRequest{Code: c.serviceCode})
+	if err != nil {
+		return 0, fmt.Errorf("解析 EIAM 服务 %q 的业务来源 ID 失败: %w", c.serviceCode, FromStatus(err))
+	}
+	if reply.GetId() <= 0 {
+		return 0, &Error{Code: codes.FailedPrecondition, Reason: "INVALID_SERVICE_ID",
+			Message: "EIAM 未返回有效的服务 ID"}
+	}
+	return reply.GetId(), nil
 }
 
 // resolveContext 确保调用上下文包含有效租户标识，未注入时尝试使用客户端级默认租户兜底。

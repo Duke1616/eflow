@@ -1097,3 +1097,21 @@ func TestTicketService_GetByProcessInstanceScoped(t *testing.T) {
 		})
 	}
 }
+
+func TestCreateBizTicketReusesExistingWithoutStartingWorkflowAgain(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	repo := repomocks.NewMockTicketRepository(ctrl)
+	svc := &ticketService{repo: repo}
+	req := domain.Ticket{
+		BizID: 42, Key: "headscale-node-12-100", WorkflowId: 3, TemplateId: 4,
+		Provide: domain.SYSTEM, CreateBy: "headscale-webhook",
+	}
+	existing := req
+	existing.Id = 99
+	existing.Status = domain.END
+	repo.EXPECT().CreateBizTicket(gomock.Any(), req).Return(existing, false, nil)
+
+	got, err := svc.CreateBizTicket(context.Background(), req)
+	require.NoError(t, err)
+	require.Equal(t, existing, got)
+}

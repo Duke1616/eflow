@@ -8,6 +8,7 @@ import (
 	"time"
 
 	ticketv1 "github.com/Duke1616/eflow/api/proto/gen/eflow/ticket/v1"
+	servicev1 "github.com/Duke1616/eflow/api/proto/gen/eiam/service/v1"
 	"github.com/Duke1616/eflow/internal/errs"
 	internalgrpc "github.com/Duke1616/eflow/internal/grpc"
 	"github.com/Duke1616/eiam/pkg/ctxutil"
@@ -297,7 +298,7 @@ func TestClient_InspectErrors(t *testing.T) {
 	testCases := []struct {
 		name         string
 		ref          TicketRef
-		inspectFn        func(context.Context, *ticketv1.InspectRequest) (*ticketv1.InspectResponse, error)
+		inspectFn    func(context.Context, *ticketv1.InspectRequest) (*ticketv1.InspectResponse, error)
 		wantReason   string
 		wantCode     codes.Code
 		wantSentinel error
@@ -563,4 +564,78 @@ func TestNewClientWithEtcd(t *testing.T) {
 		assert.Equal(t, int64(7), client.defaultTenant)
 		assert.NoError(t, client.Close())
 	})
+}
+
+type directoryStub struct {
+	grpc.ClientConnInterface
+	resolve func(context.Context, *servicev1.ResolveServiceRequest) (int64, error)
+}
+
+func (s directoryStub) Invoke(ctx context.Context, method string, req, resp any, _ ...grpc.CallOption) error {
+	if method != servicev1.ServiceDirectory_ResolveService_FullMethodName {
+		return status.Error(codes.Unimplemented, method)
+	}
+	id, err := s.resolve(ctx, req.(*servicev1.ResolveServiceRequest))
+	resp.(*servicev1.ResolveServiceResponse).Id = id
+	return err
+}
+
+func TestClientBusinessID(t *testing.T) {
+	testCases := []struct {
+		name       string
+		explicitID int64
+		fixedID    int64
+		directory  bool
+		wantID     int64
+		wantCalls  int
+	}{
+		{name: "按服务码查询 EIAM", directory: true, wantID: 42, wantCalls: 2},
+		{name: "不接入 EIAM 时使用固定来源", fixedID: 5000, wantID: 5000},
+		{name: "单次显式来源优先", explicitID: 7, fixedID: 5000, directory: true, wantID: 7},
+		{name: "带单号的提交需要来源"},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := &fakeServer{
+				submitFn: func(_ context.Context, req *ticketv1.SubmitRequest) (*ticketv1.SubmitResponse, error) {
+					assert.Equal(t, tc.wantID, req.GetBizId())
+					assert.Equal(t, "node-12", req.GetKey())
+					return &ticketv1.SubmitResponse{Id: 99}, nil
+				},
+				inspectFn: func(_ context.Context, req *ticketv1.InspectRequest) (*ticketv1.InspectResponse, error) {
+					assert.Equal(t, tc.wantID, req.GetBizId())
+					assert.Equal(t, "node-12", req.GetKey())
+					return &ticketv1.InspectResponse{Ticket: &ticketv1.TicketInfo{Id: 99}}, nil
+				},
+			}
+			var eiamCalls int
+			opts := []ClientOption{WithDefaultTenant(7), WithBizID(tc.fixedID)}
+			if tc.directory {
+				opts = append(opts, WithEIAMService(directoryStub{resolve: func(ctx context.Context, req *servicev1.ResolveServiceRequest) (int64, error) {
+					eiamCalls++
+					assert.Equal(t, "headscale", req.GetCode())
+					assert.Equal(t, int64(7), TenantFrom(ctx))
+					return 42, nil
+				}}, "headscale"))
+			}
+			client := newTestClient(t, srv, opts...)
+			got, err := client.Submit(context.Background(), SubmitInput{
+				BizID: tc.explicitID, Key: "node-12", Template: ByTemplateID(10), CreateBy: "headscale-webhook",
+			})
+			if tc.wantID == 0 {
+				require.ErrorIs(t, err, ErrInvalidParameter)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, int64(99), got.ID)
+			ref := ByKey("node-12")
+			if tc.explicitID > 0 {
+				ref = ByBizKey(tc.explicitID, "node-12")
+			}
+			_, err = client.Inspect(context.Background(), ref)
+			require.NoError(t, err)
+			require.Equal(t, tc.wantCalls, eiamCalls)
+		})
+	}
 }

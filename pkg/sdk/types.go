@@ -2,6 +2,7 @@ package sdk
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	ticketv1 "github.com/Duke1616/eflow/api/proto/gen/eflow/ticket/v1"
@@ -120,9 +121,10 @@ func (r TemplateRef) validate() error {
 // 字段私有化以在构造期约束寻址组合，请通过 ByTicketID 或 ByBizKey 构造。
 // 不支持仅按 Key 查询：工单 Key 在库内不保证唯一，单传 Key 会随机命中历史工单。
 type TicketRef struct {
-	id    int64
-	bizID int64
-	key   string
+	id              int64
+	bizID           int64
+	key             string
+	useDefaultBizID bool
 }
 
 // ByTicketID 以建单返回的工单 ID 定位。
@@ -130,9 +132,14 @@ func ByTicketID(id int64) TicketRef {
 	return TicketRef{id: id}
 }
 
-// ByBizKey 以外部业务实体与业务单号组合定位，适合接入方用自身主键做关联的场景。
+// ByBizKey 以 EIAM 服务 ID 与该服务的业务单号定位工单。
 func ByBizKey(bizID int64, key string) TicketRef {
-	return TicketRef{bizID: bizID, key: key}
+	return TicketRef{bizID: bizID, key: strings.TrimSpace(key)}
+}
+
+// ByKey 使用客户端的默认业务来源定位工单。
+func ByKey(key string) TicketRef {
+	return TicketRef{key: strings.TrimSpace(key), useDefaultBizID: true}
 }
 
 func (r TicketRef) validate() error {
@@ -177,9 +184,9 @@ type Notification struct {
 type SubmitInput struct {
 	// Template 用哪个工单模板建单，必填
 	Template TemplateRef
-	// Key 工单业务单号，建议填写（告警类工单填了才有防重）
+	// Key 服务内的稳定业务单号，与 BizID 一起用于查单和防重。
 	Key string
-	// BizID 外部业务实体 ID
+	// BizID EIAM 服务目录 ID
 	BizID int64
 	// CreateBy 发起人账号，必填。使用 eflow 的用户账号，而非展示名
 	CreateBy string
@@ -222,7 +229,7 @@ func (in SubmitInput) toProto() (*ticketv1.SubmitRequest, error) {
 
 	req := &ticketv1.SubmitRequest{
 		BizId:       in.BizID,
-		Key:         in.Key,
+		Key:         strings.TrimSpace(in.Key),
 		TemplateId:  in.Template.id,
 		TemplateKey: in.Template.key,
 		Provide:     ticketv1.Provide(in.Provide),
