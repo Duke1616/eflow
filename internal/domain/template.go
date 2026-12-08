@@ -1,6 +1,9 @@
 package domain
 
 import (
+	"fmt"
+	"regexp"
+
 	"github.com/xen0n/go-workwx"
 )
 
@@ -36,9 +39,27 @@ type ScheduleOverride struct {
 // ScheduleOverrides 按流程节点 ID 保存当前模板的调度覆盖。
 type ScheduleOverrides map[string]ScheduleOverride
 
+// templateKeyPattern 模板寻址键的合法形态。
+// 强制小写字母起头且至少两位，是为了让 key 在日志、配置与请求体里绝不会与自增 ID 混淆，
+// 同时规避 MySQL 大小写不敏感排序规则导致 `ECS` 与 `ecs` 撞唯一索引的隐患。
+var templateKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,63}$`)
+
+// ValidateTemplateKey 校验模板业务寻址键格式。
+// 空串代表该模板未启用 key 寻址（存量模板即为此态），由调用方按“不参与寻址”处理，故不视为错误。
+func ValidateTemplateKey(key string) error {
+	if key == "" {
+		return nil
+	}
+	if !templateKeyPattern.MatchString(key) {
+		return fmt.Errorf("模板 key %q 非法：需以小写字母开头，仅含小写字母、数字、下划线与短横线，总长度 2-64 位", key)
+	}
+	return nil
+}
+
 // Template 工单页面表单渲染与控件模板领域模型
 type Template struct {
 	Id                 int64                     // 模板主键 ID
+	Key                string                    // 租户内唯一的业务寻址键，供外部系统集成以稳定标识替代自增 ID
 	Name               string                    // 模板名称
 	WorkflowId         int64                     // 关联的工作流流程定义 ID
 	GroupId            int64                     // 关联的分组 ID

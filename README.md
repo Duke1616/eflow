@@ -39,7 +39,7 @@ eflow 是工单流程编排服务，负责工单创建、审批流实例流转�
 │   └── web/              # HTTP handler
 ├── ioc/                  # Wire 依赖注入
 ├── migrations/           # 数据库迁移脚本
-├── pkg/                  # 通用工具包
+├── pkg/                  # 通用工具包（含对外接入用 gRPC SDK：pkg/sdk）
 ├── main.go               # CLI 入口
 └── README.md
 ```
@@ -275,6 +275,125 @@ etask 在正式提交时统一合并，eflow 不再保存脚本源码、执行�
 全部补偿成功后才进入 `WITHDRAW`。未配置补偿动作的等待、失败或阻塞任务会被取消；普通自动化任务
 已经进入提交或运行状态时，撤回入口仍会拒绝操作；人工强制终止与流程撤回补偿是两套独立语义，
 不会由撤回请求隐式跳过正在执行的外部动作。
+
+## 外部系统集成（gRPC SDK）
+
+对外契约在 `api/proto/eflow/ticket/v1`，`pkg/sdk` 是它之上的接入门面。SDK 不自建连接与鉴权机制，
+而是复用 etask 的 `pkg/grpc` 客户端形态：租户与 JWT 签发都已在既有拦截器管道里完成，接入方不必再拼 dial 选项。
+
+### 建连
+
+最推荐在内部微服务中直接复用项目已通过 `etask/pkg/grpc`（或 `etask/pkg/grpc/pool`）建好的连接，让连接治理与生命周期继续留在调用方自己的 `ioc` 中：
+
+```go
+// 方式一（最推荐）：直接复用 etask 建好的 *grpc.ClientConn
+cc, err := grpcpkg.NewClientConn(
+	reg,
+	grpcpkg.WithServiceName(sdk.ServiceName),
+	grpcpkg.WithClientJWTAuth(cfg.AuthToken),
+)
+client := sdk.NewClient(cc)
+
+// 或配合 etask/pkg/grpc/pool 连接池使用
+clients := pool.NewClients(reg, 5*time.Second, cfg.AuthToken, func(cc *grpc.ClientConn) sdk.IClient {
+	return sdk.NewClient(cc)
+})
+client := clients.Get(sdk.ServiceName)
+```
+
+对于独立脚本或尚未统一初始化连接的轻量服务，SDK 也提供了开箱即用的便捷入口（使用结束后需调用 `client.Close()`）：
+
+```go
+// 方式二：传入 etask 标准 ClientConfig + registry.Registry
+client, err := sdk.NewClientWithConfig(reg, cfg)
+defer client.Close()
+
+// 方式三：共用同一个 *clientv3.Client（etcd），无需手动包装 registry
+client, err := sdk.NewClientWithEtcd(etcdClient, cfg)
+defer client.Close()
+```
+
+完整对接示例见 [pkg/sdk/example](pkg/sdk/example)。
+
+### 租户
+
+SDK 不另造租户参数，直接读上下文里的既有约定：
+
+```go
+ctx := sdk.WithTenant(ctx, 7)
+```
+
+缺租户的请求在触达业务逻辑前就被拒绝（`MISSING_TENANT`）。原因是底层多租户插件对缺租户的 INSERT 静默放行
+（写成 `tenant_id=0`），对 SELECT 才 fail-closed——不拦的话脏数据要等到下一次查询才暴露，且日志无从定位。
+
+### 建单：用模板 key 替代自增 ID
+
+模板 `key` 是租户内唯一的业务寻址键。跨环境不稳定的自增 ID 只作为存量兼容路径保留。
+
+```go
+res, err := client.Submit(ctx, sdk.SubmitInput{
+	Template: sdk.ByTemplateKey("ecs-apply"),
+	Key:      "alert:cpu-high:20261204",
+	BizID:    100,
+	CreateBy: "zhangsan",
+	Provide:  sdk.ProvideAlert,
+	Data:     map[string]any{"host_name": "web-01", "cpu": 4},
+})
+```
+
+- `Data` 是普通 map，`structpb` 的构造与还原都在 SDK 内部完成，调用方无需直接引入 `ticketv1`。
+- 只有 `Provide=ProvideAlert` 且 `Key`、`BizID` 都填写时平台侧才做防重合并，否则同 `Key` 会重复建单。
+- 建单成功后先保存 `res.ID`。`res.ProcessInstanceKey` 为空时，用 `Inspect` 确认流程仍在启动还是已失败。建单超时时可用 `ByBizKey` 核对是否已落库。
+- 工单客户端统一使用 `Submit` 和 `Inspect`。已部署的 `CreateTicket` 调用方需随服务升级迁移。
+
+### 查单
+
+```go
+ticket, err := client.Inspect(ctx, sdk.ByTicketID(res.ID))
+if err == nil && !ticket.IsTerminal() {
+	// ticket.PendingSteps 里是当前卡住的人工节点
+}
+```
+
+寻址支持 `ByTicketID(id)` 与 `ByBizKey(bizID, key)`；只给 `key` 会被拒绝——工单 key 在库内不保证唯一，
+只按 key 查会随机命中历史工单，这种"看起来能用"的行为在联调阶段最难排查。
+
+`CreateBy` 是原始账号（供回填调用方自身的用户体系），`CreateByName` 只是展示文案，两者刻意分列。
+
+### Headscale 自动化身份
+
+EFlow 执行自动化节点时，根据工单 `CreateBy` 向 EIAM 查询发起人，并注入 JSON 字符串 `user_info`。已绑定飞书联合身份的用户可读取 `lark_union_id`。EIAM 需要部署支持该字段的版本，存量只绑定了飞书 `user_id` 的账号需要补齐飞书联合身份。
+
+员工自己提交的授权工单，脚本可将 `user_info.lark_union_id` 用于定位以飞书联合身份登录的 Headscale 账号。缺少该字段时应停止授权并提示补齐绑定。Headscale 后台用服务账号发起的节点准入工单，应按节点数据中的 `node_id` 和 `username` 定位授权对象。
+
+### 错误处理
+
+服务端把 `internal/errs` 的 HTTP 语义码映射成 gRPC 标准码，并把业务 Reason 写入 `ErrorInfo` 一并回传：
+
+| 场景 | code | reason |
+| --- | --- | --- |
+| 缺租户上下文 | `Unauthenticated` | `MISSING_TENANT` |
+| 字段校验失败 | `InvalidArgument` | `INVALID_PARAMETER` |
+| 模板不存在 | `NotFound` | `TEMPLATE_NOT_FOUND` |
+| 模板未绑定流程 | `InvalidArgument` | `TEMPLATE_WORKFLOW_UNBOUND` |
+| 模板 ID 与 key 同时给 | `InvalidArgument` | `TEMPLATE_ADDRESSING_AMBIGUOUS` |
+| 工单不存在 | `NotFound` | `TICKET_NOT_FOUND` |
+| 只给 key 查单 | `InvalidArgument` | `TICKET_ADDRESSING_INCOMPLETE` |
+| 并发写冲突 | `Aborted` | 查询操作结果后判断是否重试 |
+
+HTTP 409 映射为 `FailedPrecondition` 而非 Google 建议的 `ALREADY_EXISTS`：eflow 的 409 表达的是
+状态机前置条件不满足（如工单已终结），不是"实体已存在"。
+
+判定方式二选一，都不要匹配文案——文案是最好改的部分，改了分支就静默失效：
+
+```go
+if errors.Is(err, sdk.ErrTemplateNotFound) { ... }
+if sdk.IsReason(err, sdk.ReasonTemplateWorkflowUnbound) { ... }
+if sdk.IsRetryable(err) { ... } // 仅 Unavailable / ResourceExhausted / DeadlineExceeded / Aborted
+```
+
+映射表单点维护于 `internal/grpc/status.go`，客户端解析在 `pkg/sdk/errors.go`，
+两端由 `pkg/sdk/client_test.go` 的 bufconn 用例做往返校验。
 
 ## 部署
 

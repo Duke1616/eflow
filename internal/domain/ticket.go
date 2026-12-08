@@ -290,6 +290,26 @@ type TicketTaskView struct {
 	Rating             *TicketRating
 }
 
+// TicketTrace 面向外部集成方的工单流转快照读模型。
+//
+// 与 TicketTaskView（面向页面列表，提单人已被投影成展示名）刻意分离：
+// 集成方要用原始账号回填自己的用户体系（催办、二次跳转），展示名只是可选文案。
+// 两者挤在同一个模型里必然产生"这个字段到底是账号还是姓名"的歧义，而这类歧义只在联调时暴露
+type TicketTrace struct {
+	Ticket Ticket            // 工单主记录，字段保持库内原值
+	Steps  []TodoTask        // 当前挂起的人工待办；工单已终结或流程未绑定时为空
+	Names  map[string]string // 参与人账号 → 展示真名；解析失败时缺项，由 DisplayName 兜底
+}
+
+// DisplayName 返回账号对应的展示真名，未解析出时降级回账号本身。
+// 用户中心是弱依赖，绝不允许因为取不到姓名就让对外快照出现空处理人
+func (t TicketTrace) DisplayName(account string) string {
+	if name, ok := t.Names[account]; ok && name != "" {
+		return name
+	}
+	return account
+}
+
 // WithDisplayName 基于外部提供的用户真实姓名字典，将 Ticket 的提单人 (CreateBy) 安全投影为真实展示姓名
 func (t Ticket) WithDisplayName(displayNames map[string]string) Ticket {
 	if name, ok := displayNames[t.CreateBy]; ok && name != "" {

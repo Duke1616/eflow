@@ -7,7 +7,10 @@ type ToggleFavoriteReq struct {
 
 // CreateTemplateReq 创建模板请求
 type CreateTemplateReq struct {
-	Name              string                        `json:"name"`
+	Name string `json:"name"`
+	// Key 为租户内唯一的业务寻址键（必填），供外部系统集成以稳定标识替代跨环境不稳定的自增 ID；
+	// 创建后不可修改，格式见 domain.ValidateTemplateKey
+	Key               string                        `json:"key"`
 	WorkflowId        int64                         `json:"workflow_id"`
 	GroupId           int64                         `json:"group_id"`
 	Icon              string                        `json:"icon"`
@@ -59,6 +62,7 @@ type CreateType uint8
 // Template 模板通用响应模型 (规则为字符串)
 type Template struct {
 	Id                int64                         `json:"id"`
+	Key               string                        `json:"key"`
 	Name              string                        `json:"name"`
 	WorkflowId        int64                         `json:"workflow_id"`
 	Icon              string                        `json:"icon"`
@@ -73,6 +77,7 @@ type Template struct {
 // TemplateJson 模板通用 JSON 响应模型 (规则为原生 Map)
 type TemplateJson struct {
 	Id                int64                         `json:"id"`
+	Key               string                        `json:"key"`
 	Name              string                        `json:"name"`
 	WorkflowId        int64                         `json:"workflow_id"`
 	Icon              string                        `json:"icon"`
@@ -87,6 +92,7 @@ type TemplateJson struct {
 // TemplateListItem 模板列表响应模型
 type TemplateListItem struct {
 	Id         int64      `json:"id"`
+	Key        string     `json:"key"`
 	Name       string     `json:"name"`
 	WorkflowId int64      `json:"workflow_id"`
 	Icon       string     `json:"icon"`
@@ -139,6 +145,7 @@ type UpdateTemplateReq struct {
 	Icon              string                        `json:"icon"`
 	WorkflowId        int64                         `json:"workflow_id"`
 	Name              string                        `json:"name"`
+	Key               string                        `json:"key"` // 仅用于给存量模板补设寻址键，已发布则拒绝修改
 	Desc              string                        `json:"desc"`
 	Rules             string                        `json:"rules"`
 	Options           string                        `json:"options"`

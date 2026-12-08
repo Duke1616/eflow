@@ -100,7 +100,7 @@ func InitApp() (*App, error) {
 	dispatchHandler := dispatch2.NewHandler(dispatchService)
 	listener := InitListener()
 	component := InitGinWebServer(v, sdk, syncer, v2, handler, workflowHandler, taskHandler, ticketHandler, dispatchHandler, listener)
-	ticketServiceServer := grpc.NewTicketServer(ticketService, service)
+	ticketServiceServer := grpc.NewTicketServer(ticketService, service, queryService)
 	server := InitGrpcServer(registry, ticketServiceServer)
 	easyflowService := easyflow.NewService(iEngineRepository)
 	producer, err := InitTicketStatusModifyEventProducer(mq)

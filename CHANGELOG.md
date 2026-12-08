@@ -6,6 +6,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## Unreleased
 
+### Added
+
+- **模板寻址键**：`template.key` 为租户内唯一的业务寻址键（可空，存量模板不回填），建单可用
+  `template_key` 替代跨环境不稳定的自增 `template_id`。新增 `ResolveTemplate` 统一收口两种寻址，
+  key 一经发布不可修改，格式校验与重名冲突分别透出 `TEMPLATE_KEY_INVALID` / `TEMPLATE_KEY_DUPLICATED`。
+- **gRPC 读接口 `Inspect`**：返回工单状态、当前挂起人工待办、表单快照与流程实例标识，
+  支持 `ticket_id` 与 `biz_id + key` 两种寻址；`create_by` 保留原始账号、`create_by_name` 单独承载展示名。
+- **对外接入 SDK `pkg/sdk`**：复用 etask `pkg/grpc` 的客户端形态（服务名、非安全通道、
+  租户与 JWT 拦截器全部预置），表单直接用 `map[string]any`，错误按 Reason 判定，
+  并提供 `IsRetryable` 区分链路类失败与业务规则失败。
+- **`errs` ↔ gRPC status 双向映射**（`internal/grpc/status.go`）：HTTP 语义码映射为标准码，
+  业务 Reason 写入 `ErrorInfo` 随状态回传，客户端可无损还原。
+
+- 自动化参数 `user_info` 在 EIAM 已绑定飞书联合身份时包含 `lark_union_id`。
+
+### Changed
+
+- **gRPC 入口错误不再统一表现为 `codes.Unknown`**：此前 handler 直接 `return err`，调用方只能对文案做
+  字符串匹配。现在缺租户为 `Unauthenticated`、校验失败为 `InvalidArgument`、不存在为 `NotFound`。
+- **gRPC 建单入口改为 `Submit`**：使用 `CreateTicket` 的调用方需随服务升级迁移。
+- **建单响应回传 `key` / `status` / `process_instance_key`**：集成方无需再补一次查询即可判断流程是否真的启动。
+- 模板 HTTP 写路径的寻址键冲突、不可修改等配置错误，从统一 `500001 系统错误` 还原为各自的业务语义码。
+
+### Fixed
+
+- **`notification_conf` 此前被静默丢弃**：该字段在 proto 中早已存在，但 gRPC 建单从未把它写进领域对象，
+  告警自动转单携带的通知偏好（消息模板、渠道、渲染参数）全部失效。现已接通。
+
+### 升级注意
+
+- 需执行数据库迁移以新增 `template.key` 列与唯一索引：`go run main.go migrate --config=config/config.yaml`。
+  列可空且唯一索引建立在可空列上，未启用寻址键的历史模板仍可正常建单与编辑。
+
 ## [v0.0.2](https://github.com/Duke1616/eflow/releases/tag/v0.0.2) - 2026-09-14
 
 - [`7292e41`](https://github.com/Duke1616/eflow/commit/7292e4155a48437b78397336b9ad9fafa1a48c02) feat(workflow): 新增条件网关重复条件表达式防呆校验规则

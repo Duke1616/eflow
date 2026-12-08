@@ -7,6 +7,7 @@ import (
 
 	userv1 "github.com/Duke1616/eflow/api/proto/gen/eiam/user/v1"
 	"github.com/Duke1616/eflow/internal/domain"
+	"github.com/Duke1616/eflow/internal/errs"
 	"github.com/Duke1616/eflow/internal/repository"
 	"github.com/Duke1616/eflow/internal/service/engine"
 	ratingSvc "github.com/Duke1616/eflow/internal/service/rating"
@@ -34,6 +35,8 @@ type QueryService interface {
 	// AuditContext 一次聚合审批面板上下文（驳回横幅 + 前序意见摘要），内部只解析一次引擎路由；
 	// 各区块查询失败自行降级为空，不向调用方抛错，避免展示增强拖垮工单详情主体
 	AuditContext(ctx context.Context, processInstID domain.ID) domain.AuditContext
+	// TraceTicket 按外部寻址条件返回工单流转快照（原值账号 + 当前待办），供集成方回写自身业务状态
+	TraceTicket(ctx context.Context, ticketID, bizID int64, key string) (domain.TicketTrace, error)
 }
 
 type queryService struct {
@@ -389,6 +392,75 @@ func (q *queryService) toTaskRecords(ctx context.Context, ts []domain.TaskRecord
 			FormValues:   taskDataMap[src.TaskID.Int()],
 		}
 	})
+}
+
+// TraceTicket 对外寻址读路径：ticket_id 与 (biz_id, key) 二选一定位工单，再补齐当前待办与参与人真名。
+//
+// 刻意不开放"只给 key 全局搜"的寻址方式：ticket.key 在库里只有普通索引、不保证唯一，
+// 同一 key 命中多条历史工单时只能随机返回一条，这种"看着能用"的语义在联调阶段最难排查
+func (q *queryService) TraceTicket(ctx context.Context, ticketID, bizID int64, key string) (domain.TicketTrace, error) {
+	ticket, err := q.locateTicket(ctx, ticketID, bizID, key)
+	if err != nil {
+		return domain.TicketTrace{}, err
+	}
+
+	// 终态工单必然没有待办，流程未绑定（多为启动失败态）也无从查询，直接省掉一次引擎往返
+	var steps []domain.TodoTask
+	if ticket.Process.IsBound() && !ticket.Status.IsTerminal() {
+		steps, err = q.engine.ListPendingSteps(ctx, []domain.Process{ticket.Process})
+		if err != nil {
+			// 待办查询失败必须整体报错，不能降级成空列表：
+			// 集成方会把"无待办"直接解读为"已办结"并关闭自己侧的单据，静默错账远比一次报错严重
+			return domain.TicketTrace{}, fmt.Errorf("查询工单 [%d] 当前待办步骤失败: %w", ticket.Id, err)
+		}
+	}
+
+	accounts := append([]string{ticket.CreateBy}, lo.FilterMap(steps, func(t domain.TodoTask, _ int) (string, bool) {
+		return t.ApprovedBy, t.ApprovedBy != ""
+	})...)
+
+	return domain.TicketTrace{
+		Ticket: ticket,
+		Steps:  steps,
+		Names:  q.getUserMap(ctx, lo.Uniq(accounts)),
+	}, nil
+}
+
+// locateTicket 按外部寻址条件检索工单主记录，并把两种寻址的差异收敛在唯一一处
+func (q *queryService) locateTicket(ctx context.Context, ticketID, bizID int64, key string) (domain.Ticket, error) {
+	var (
+		ticket domain.Ticket
+		err    error
+	)
+	switch {
+	case ticketID > 0 && (bizID > 0 || key != ""):
+		return domain.Ticket{}, errs.BadRequest("TICKET_ADDRESSING_AMBIGUOUS",
+			"ticket_id 与 biz_id+key 只能二选一，同时传入会造成寻址歧义")
+	case ticketID > 0:
+		ticket, err = q.repo.Detail(ctx, ticketID)
+	case bizID > 0 && key != "":
+		ticket, err = q.repo.FindByBizIdAndKey(ctx, bizID, key, nil)
+		// 该 DAO 方法对未命中返回零值而非 ErrRecordNotFound（存量建单幂等判断依赖此契约，不在此改动），
+		// 因此对外读路径必须自己把零值翻译成 404，否则调用方会拿到一张全零工单
+		if err == nil && ticket.Id == 0 {
+			return domain.Ticket{}, errs.NotFound("TICKET_NOT_FOUND",
+				fmt.Sprintf("biz_id=%d、key=%s 未匹配到工单（寻址不限状态，含已办结与已撤回）", bizID, key))
+		}
+	case key != "":
+		return domain.Ticket{}, errs.BadRequest("TICKET_ADDRESSING_INCOMPLETE",
+			"仅提供 key 不足以定位工单：key 在库内不保证唯一，请同时提供 biz_id 或改用 ticket_id")
+	default:
+		return domain.Ticket{}, errs.BadRequest("TICKET_ADDRESSING_REQUIRED",
+			"必须指定 ticket_id 或 biz_id+key")
+	}
+	if err != nil {
+		if errors.Is(err, repository.ErrTicketNotFound) {
+			// 文案点明"或不属于当前租户"：跨租户工单同样呈现为未找到，不提示这点会被误判成数据被删
+			return domain.Ticket{}, errs.NotFound("TICKET_NOT_FOUND", "工单不存在，或不属于当前租户").WithCause(err)
+		}
+		return domain.Ticket{}, fmt.Errorf("定位工单失败: %w", err)
+	}
+	return ticket, nil
 }
 
 // AuditContext 一次解析引擎路由后聚合审批面板的两个展示区块。

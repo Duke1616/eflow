@@ -128,6 +128,70 @@ func (Channel) EnumDescriptor() ([]byte, []int) {
 	return file_eflow_ticket_v1_ticket_proto_rawDescGZIP(), []int{1}
 }
 
+// 工单流转状态
+// 取值与领域状态机 domain.Status 的存储值严格一一对应，新增状态必须同步两侧，
+// 否则外部集成方会读到 0 (UNSPECIFIED) 这种在库里根本不存在的中间态
+type TicketStatus int32
+
+const (
+	TicketStatus_TICKET_STATUS_UNSPECIFIED TicketStatus = 0 // 未指定/未知状态
+	TicketStatus_START                     TicketStatus = 1 // 已建单，流程尚未推进到审批节点
+	TicketStatus_PROCESS                   TicketStatus = 2 // 流转中，存在待办审批
+	TicketStatus_END                       TicketStatus = 3 // 已办结 (终态)
+	TicketStatus_WITHDRAW                  TicketStatus = 4 // 已撤回 (终态)
+	TicketStatus_WITHDRAWING               TicketStatus = 5 // 撤回处理中，已拒绝新的自动化推进
+	TicketStatus_START_FAILED              TicketStatus = 6 // 流程启动失败，工单保留且可重新启动
+)
+
+// Enum value maps for TicketStatus.
+var (
+	TicketStatus_name = map[int32]string{
+		0: "TICKET_STATUS_UNSPECIFIED",
+		1: "START",
+		2: "PROCESS",
+		3: "END",
+		4: "WITHDRAW",
+		5: "WITHDRAWING",
+		6: "START_FAILED",
+	}
+	TicketStatus_value = map[string]int32{
+		"TICKET_STATUS_UNSPECIFIED": 0,
+		"START":                     1,
+		"PROCESS":                   2,
+		"END":                       3,
+		"WITHDRAW":                  4,
+		"WITHDRAWING":               5,
+		"START_FAILED":              6,
+	}
+)
+
+func (x TicketStatus) Enum() *TicketStatus {
+	p := new(TicketStatus)
+	*p = x
+	return p
+}
+
+func (x TicketStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TicketStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_eflow_ticket_v1_ticket_proto_enumTypes[2].Descriptor()
+}
+
+func (TicketStatus) Type() protoreflect.EnumType {
+	return &file_eflow_ticket_v1_ticket_proto_enumTypes[2]
+}
+
+func (x TicketStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TicketStatus.Descriptor instead.
+func (TicketStatus) EnumDescriptor() ([]byte, []int) {
+	return file_eflow_ticket_v1_ticket_proto_rawDescGZIP(), []int{2}
+}
+
 // 外部触发通知选项配置
 type NotificationConf struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
@@ -189,7 +253,7 @@ func (x *NotificationConf) GetChannel() Channel {
 	return Channel_CHANNEL_UNSPECIFIED
 }
 
-type CreateTicketRequest struct {
+type SubmitRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	BizId      int64                  `protobuf:"varint,1,opt,name=biz_id,json=bizId,proto3" json:"biz_id,omitempty"`                // 外部关联的业务实体 ID
 	Key        string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`                                  // 工单的唯一业务 Key (用以幂等校验等)
@@ -200,24 +264,28 @@ type CreateTicketRequest struct {
 	CreateBy         string            `protobuf:"bytes,6,opt,name=create_by,json=createBy,proto3" json:"create_by,omitempty"`                         // 工单创建/发起人 ID 或是系统名
 	Data             *structpb.Struct  `protobuf:"bytes,7,opt,name=data,proto3" json:"data,omitempty"`                                                 // 用户在表单中填写的工单实时数据属性集合
 	NotificationConf *NotificationConf `protobuf:"bytes,8,opt,name=notification_conf,json=notificationConf,proto3" json:"notification_conf,omitempty"` // 为支持告警自动转单等引入的外部通知媒介配置
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// 模板业务寻址键，与 template_id 二选一（同时传入会被拒绝，避免两处指向不一致时无法判定优先级）。
+	// 存在意义：集成方把模板 ID 硬编码进自己的配置后，工单平台侧重建模板会让 ID 漂移且无人报错；
+	// key 由调用方命名并在租户内唯一，改模板不必动调用方配置
+	TemplateKey   string `protobuf:"bytes,9,opt,name=template_key,json=templateKey,proto3" json:"template_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CreateTicketRequest) Reset() {
-	*x = CreateTicketRequest{}
+func (x *SubmitRequest) Reset() {
+	*x = SubmitRequest{}
 	mi := &file_eflow_ticket_v1_ticket_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CreateTicketRequest) String() string {
+func (x *SubmitRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CreateTicketRequest) ProtoMessage() {}
+func (*SubmitRequest) ProtoMessage() {}
 
-func (x *CreateTicketRequest) ProtoReflect() protoreflect.Message {
+func (x *SubmitRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_eflow_ticket_v1_ticket_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -229,26 +297,26 @@ func (x *CreateTicketRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CreateTicketRequest.ProtoReflect.Descriptor instead.
-func (*CreateTicketRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use SubmitRequest.ProtoReflect.Descriptor instead.
+func (*SubmitRequest) Descriptor() ([]byte, []int) {
 	return file_eflow_ticket_v1_ticket_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *CreateTicketRequest) GetBizId() int64 {
+func (x *SubmitRequest) GetBizId() int64 {
 	if x != nil {
 		return x.BizId
 	}
 	return 0
 }
 
-func (x *CreateTicketRequest) GetKey() string {
+func (x *SubmitRequest) GetKey() string {
 	if x != nil {
 		return x.Key
 	}
 	return ""
 }
 
-func (x *CreateTicketRequest) GetTemplateId() int64 {
+func (x *SubmitRequest) GetTemplateId() int64 {
 	if x != nil {
 		return x.TemplateId
 	}
@@ -256,62 +324,72 @@ func (x *CreateTicketRequest) GetTemplateId() int64 {
 }
 
 // Deprecated: Marked as deprecated in eflow/ticket/v1/ticket.proto.
-func (x *CreateTicketRequest) GetWorkflowId() int64 {
+func (x *SubmitRequest) GetWorkflowId() int64 {
 	if x != nil {
 		return x.WorkflowId
 	}
 	return 0
 }
 
-func (x *CreateTicketRequest) GetProvide() Provide {
+func (x *SubmitRequest) GetProvide() Provide {
 	if x != nil {
 		return x.Provide
 	}
 	return Provide_PROVIDE_UNSPECIFIED
 }
 
-func (x *CreateTicketRequest) GetCreateBy() string {
+func (x *SubmitRequest) GetCreateBy() string {
 	if x != nil {
 		return x.CreateBy
 	}
 	return ""
 }
 
-func (x *CreateTicketRequest) GetData() *structpb.Struct {
+func (x *SubmitRequest) GetData() *structpb.Struct {
 	if x != nil {
 		return x.Data
 	}
 	return nil
 }
 
-func (x *CreateTicketRequest) GetNotificationConf() *NotificationConf {
+func (x *SubmitRequest) GetNotificationConf() *NotificationConf {
 	if x != nil {
 		return x.NotificationConf
 	}
 	return nil
 }
 
-type CreateTicketResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"` // 生成的工单实例 ID
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+func (x *SubmitRequest) GetTemplateKey() string {
+	if x != nil {
+		return x.TemplateKey
+	}
+	return ""
 }
 
-func (x *CreateTicketResponse) Reset() {
-	*x = CreateTicketResponse{}
+type SubmitResponse struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`                                                            // 生成的工单实例 ID
+	Key                string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`                                                           // 回显工单业务 Key，便于调用方把返回值与自己本地的单据号对齐
+	Status             TicketStatus           `protobuf:"varint,3,opt,name=status,proto3,enum=eflow.ticket.v1.TicketStatus" json:"status,omitempty"`                  // 建单后的即时状态（流程异步推进，通常仍是 START）
+	ProcessInstanceKey string                 `protobuf:"bytes,4,opt,name=process_instance_key,json=processInstanceKey,proto3" json:"process_instance_key,omitempty"` // 底层流程实例标识；尚未绑定时为空，可用 Inspect 查询最新状态
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *SubmitResponse) Reset() {
+	*x = SubmitResponse{}
 	mi := &file_eflow_ticket_v1_ticket_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CreateTicketResponse) String() string {
+func (x *SubmitResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CreateTicketResponse) ProtoMessage() {}
+func (*SubmitResponse) ProtoMessage() {}
 
-func (x *CreateTicketResponse) ProtoReflect() protoreflect.Message {
+func (x *SubmitResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_eflow_ticket_v1_ticket_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -323,16 +401,369 @@ func (x *CreateTicketResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CreateTicketResponse.ProtoReflect.Descriptor instead.
-func (*CreateTicketResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use SubmitResponse.ProtoReflect.Descriptor instead.
+func (*SubmitResponse) Descriptor() ([]byte, []int) {
 	return file_eflow_ticket_v1_ticket_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *CreateTicketResponse) GetId() int64 {
+func (x *SubmitResponse) GetId() int64 {
 	if x != nil {
 		return x.Id
 	}
 	return 0
+}
+
+func (x *SubmitResponse) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *SubmitResponse) GetStatus() TicketStatus {
+	if x != nil {
+		return x.Status
+	}
+	return TicketStatus_TICKET_STATUS_UNSPECIFIED
+}
+
+func (x *SubmitResponse) GetProcessInstanceKey() string {
+	if x != nil {
+		return x.ProcessInstanceKey
+	}
+	return ""
+}
+
+// 工单寻址条件：ticket_id 与 (biz_id, key) 二选一。
+// 之所以不开放按 template_key 或发起人检索，是为了让读路径与写路径共用同一套已建索引，
+// 避免为对外 convenience 引入全表扫描
+type InspectRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TicketId      int64                  `protobuf:"varint,1,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"` // 建单返回的工单实例 ID
+	BizId         int64                  `protobuf:"varint,2,opt,name=biz_id,json=bizId,proto3" json:"biz_id,omitempty"`          // 外部业务实体 ID，需与 key 组合使用
+	Key           string                 `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`                            // 建单时调用方传入的工单业务 Key
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InspectRequest) Reset() {
+	*x = InspectRequest{}
+	mi := &file_eflow_ticket_v1_ticket_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InspectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InspectRequest) ProtoMessage() {}
+
+func (x *InspectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_eflow_ticket_v1_ticket_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InspectRequest.ProtoReflect.Descriptor instead.
+func (*InspectRequest) Descriptor() ([]byte, []int) {
+	return file_eflow_ticket_v1_ticket_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *InspectRequest) GetTicketId() int64 {
+	if x != nil {
+		return x.TicketId
+	}
+	return 0
+}
+
+func (x *InspectRequest) GetBizId() int64 {
+	if x != nil {
+		return x.BizId
+	}
+	return 0
+}
+
+func (x *InspectRequest) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+// 当前挂起的人工待办步骤
+type PendingStep struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	TaskId         string                 `protobuf:"bytes,1,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`                           // 引擎任务标识（字符串承载，兼容自增 ID 与雪花 ID 两种引擎）
+	NodeId         string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`                           // 流程节点标识
+	NodeName       string                 `protobuf:"bytes,3,opt,name=node_name,json=nodeName,proto3" json:"node_name,omitempty"`                     // 环节名称，可直接用于展示"卡在哪儿"
+	ApprovedBy     string                 `protobuf:"bytes,4,opt,name=approved_by,json=approvedBy,proto3" json:"approved_by,omitempty"`               // 处理人原始账号（可用于回调催办）
+	ApprovedByName string                 `protobuf:"bytes,5,opt,name=approved_by_name,json=approvedByName,proto3" json:"approved_by_name,omitempty"` // 处理人展示真名，解析失败时降级为账号
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *PendingStep) Reset() {
+	*x = PendingStep{}
+	mi := &file_eflow_ticket_v1_ticket_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PendingStep) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PendingStep) ProtoMessage() {}
+
+func (x *PendingStep) ProtoReflect() protoreflect.Message {
+	mi := &file_eflow_ticket_v1_ticket_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PendingStep.ProtoReflect.Descriptor instead.
+func (*PendingStep) Descriptor() ([]byte, []int) {
+	return file_eflow_ticket_v1_ticket_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PendingStep) GetTaskId() string {
+	if x != nil {
+		return x.TaskId
+	}
+	return ""
+}
+
+func (x *PendingStep) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *PendingStep) GetNodeName() string {
+	if x != nil {
+		return x.NodeName
+	}
+	return ""
+}
+
+func (x *PendingStep) GetApprovedBy() string {
+	if x != nil {
+		return x.ApprovedBy
+	}
+	return ""
+}
+
+func (x *PendingStep) GetApprovedByName() string {
+	if x != nil {
+		return x.ApprovedByName
+	}
+	return ""
+}
+
+type TicketInfo struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Id                 int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`                                                             // 工单实例 ID
+	Key                string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`                                                            // 工单业务 Key
+	BizId              int64                  `protobuf:"varint,3,opt,name=biz_id,json=bizId,proto3" json:"biz_id,omitempty"`                                          // 外部关联业务实体 ID
+	TemplateId         int64                  `protobuf:"varint,4,opt,name=template_id,json=templateId,proto3" json:"template_id,omitempty"`                           // 关联模板 ID
+	Status             TicketStatus           `protobuf:"varint,5,opt,name=status,proto3,enum=eflow.ticket.v1.TicketStatus" json:"status,omitempty"`                   // 当前流转状态
+	Provide            Provide                `protobuf:"varint,6,opt,name=provide,proto3,enum=eflow.ticket.v1.Provide" json:"provide,omitempty"`                      // 工单来源
+	CreateBy           string                 `protobuf:"bytes,7,opt,name=create_by,json=createBy,proto3" json:"create_by,omitempty"`                                  // 发起人原始账号（不做展示名替换，保证可与调用方本地用户体系对齐）
+	CreateByName       string                 `protobuf:"bytes,8,opt,name=create_by_name,json=createByName,proto3" json:"create_by_name,omitempty"`                    // 发起人展示真名
+	Ctime              int64                  `protobuf:"varint,9,opt,name=ctime,proto3" json:"ctime,omitempty"`                                                       // 发起时间 (毫秒时间戳)
+	Wtime              int64                  `protobuf:"varint,10,opt,name=wtime,proto3" json:"wtime,omitempty"`                                                      // 办结/归档时间 (毫秒时间戳，未办结为 0)
+	ProcessInstanceKey string                 `protobuf:"bytes,11,opt,name=process_instance_key,json=processInstanceKey,proto3" json:"process_instance_key,omitempty"` // 底层流程实例标识
+	PendingSteps       []*PendingStep         `protobuf:"bytes,12,rep,name=pending_steps,json=pendingSteps,proto3" json:"pending_steps,omitempty"`                     // 并行多分支时可能存在多条；终态工单为空
+	Data               *structpb.Struct       `protobuf:"bytes,13,opt,name=data,proto3" json:"data,omitempty"`                                                         // 工单实时表单数据
+	ProcessStartError  string                 `protobuf:"bytes,14,opt,name=process_start_error,json=processStartError,proto3" json:"process_start_error,omitempty"`    // 最近一次流程启动失败原因，仅 START_FAILED 状态非空
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *TicketInfo) Reset() {
+	*x = TicketInfo{}
+	mi := &file_eflow_ticket_v1_ticket_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TicketInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TicketInfo) ProtoMessage() {}
+
+func (x *TicketInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_eflow_ticket_v1_ticket_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TicketInfo.ProtoReflect.Descriptor instead.
+func (*TicketInfo) Descriptor() ([]byte, []int) {
+	return file_eflow_ticket_v1_ticket_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *TicketInfo) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *TicketInfo) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *TicketInfo) GetBizId() int64 {
+	if x != nil {
+		return x.BizId
+	}
+	return 0
+}
+
+func (x *TicketInfo) GetTemplateId() int64 {
+	if x != nil {
+		return x.TemplateId
+	}
+	return 0
+}
+
+func (x *TicketInfo) GetStatus() TicketStatus {
+	if x != nil {
+		return x.Status
+	}
+	return TicketStatus_TICKET_STATUS_UNSPECIFIED
+}
+
+func (x *TicketInfo) GetProvide() Provide {
+	if x != nil {
+		return x.Provide
+	}
+	return Provide_PROVIDE_UNSPECIFIED
+}
+
+func (x *TicketInfo) GetCreateBy() string {
+	if x != nil {
+		return x.CreateBy
+	}
+	return ""
+}
+
+func (x *TicketInfo) GetCreateByName() string {
+	if x != nil {
+		return x.CreateByName
+	}
+	return ""
+}
+
+func (x *TicketInfo) GetCtime() int64 {
+	if x != nil {
+		return x.Ctime
+	}
+	return 0
+}
+
+func (x *TicketInfo) GetWtime() int64 {
+	if x != nil {
+		return x.Wtime
+	}
+	return 0
+}
+
+func (x *TicketInfo) GetProcessInstanceKey() string {
+	if x != nil {
+		return x.ProcessInstanceKey
+	}
+	return ""
+}
+
+func (x *TicketInfo) GetPendingSteps() []*PendingStep {
+	if x != nil {
+		return x.PendingSteps
+	}
+	return nil
+}
+
+func (x *TicketInfo) GetData() *structpb.Struct {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *TicketInfo) GetProcessStartError() string {
+	if x != nil {
+		return x.ProcessStartError
+	}
+	return ""
+}
+
+type InspectResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ticket        *TicketInfo            `protobuf:"bytes,1,opt,name=ticket,proto3" json:"ticket,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InspectResponse) Reset() {
+	*x = InspectResponse{}
+	mi := &file_eflow_ticket_v1_ticket_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InspectResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InspectResponse) ProtoMessage() {}
+
+func (x *InspectResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_eflow_ticket_v1_ticket_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InspectResponse.ProtoReflect.Descriptor instead.
+func (*InspectResponse) Descriptor() ([]byte, []int) {
+	return file_eflow_ticket_v1_ticket_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *InspectResponse) GetTicket() *TicketInfo {
+	if x != nil {
+		return x.Ticket
+	}
+	return nil
 }
 
 var File_eflow_ticket_v1_ticket_proto protoreflect.FileDescriptor
@@ -344,8 +775,8 @@ const file_eflow_ticket_v1_ticket_proto_rawDesc = "" +
 	"\vtemplate_id\x18\x01 \x01(\x03R\n" +
 	"templateId\x12@\n" +
 	"\x0ftemplate_params\x18\x02 \x01(\v2\x17.google.protobuf.StructR\x0etemplateParams\x122\n" +
-	"\achannel\x18\x03 \x01(\x0e2\x18.eflow.ticket.v1.ChannelR\achannel\"\xd2\x02\n" +
-	"\x13CreateTicketRequest\x12\x15\n" +
+	"\achannel\x18\x03 \x01(\x0e2\x18.eflow.ticket.v1.ChannelR\achannel\"\xef\x02\n" +
+	"\rSubmitRequest\x12\x15\n" +
 	"\x06biz_id\x18\x01 \x01(\x03R\x05bizId\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x1f\n" +
 	"\vtemplate_id\x18\x03 \x01(\x03R\n" +
@@ -355,9 +786,44 @@ const file_eflow_ticket_v1_ticket_proto_rawDesc = "" +
 	"\aprovide\x18\x05 \x01(\x0e2\x18.eflow.ticket.v1.ProvideR\aprovide\x12\x1b\n" +
 	"\tcreate_by\x18\x06 \x01(\tR\bcreateBy\x12+\n" +
 	"\x04data\x18\a \x01(\v2\x17.google.protobuf.StructR\x04data\x12N\n" +
-	"\x11notification_conf\x18\b \x01(\v2!.eflow.ticket.v1.NotificationConfR\x10notificationConf\"&\n" +
-	"\x14CreateTicketResponse\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id*E\n" +
+	"\x11notification_conf\x18\b \x01(\v2!.eflow.ticket.v1.NotificationConfR\x10notificationConf\x12!\n" +
+	"\ftemplate_key\x18\t \x01(\tR\vtemplateKey\"\x9b\x01\n" +
+	"\x0eSubmitResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x10\n" +
+	"\x03key\x18\x02 \x01(\tR\x03key\x125\n" +
+	"\x06status\x18\x03 \x01(\x0e2\x1d.eflow.ticket.v1.TicketStatusR\x06status\x120\n" +
+	"\x14process_instance_key\x18\x04 \x01(\tR\x12processInstanceKey\"V\n" +
+	"\x0eInspectRequest\x12\x1b\n" +
+	"\tticket_id\x18\x01 \x01(\x03R\bticketId\x12\x15\n" +
+	"\x06biz_id\x18\x02 \x01(\x03R\x05bizId\x12\x10\n" +
+	"\x03key\x18\x03 \x01(\tR\x03key\"\xa7\x01\n" +
+	"\vPendingStep\x12\x17\n" +
+	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x1b\n" +
+	"\tnode_name\x18\x03 \x01(\tR\bnodeName\x12\x1f\n" +
+	"\vapproved_by\x18\x04 \x01(\tR\n" +
+	"approvedBy\x12(\n" +
+	"\x10approved_by_name\x18\x05 \x01(\tR\x0eapprovedByName\"\x92\x04\n" +
+	"\n" +
+	"TicketInfo\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x10\n" +
+	"\x03key\x18\x02 \x01(\tR\x03key\x12\x15\n" +
+	"\x06biz_id\x18\x03 \x01(\x03R\x05bizId\x12\x1f\n" +
+	"\vtemplate_id\x18\x04 \x01(\x03R\n" +
+	"templateId\x125\n" +
+	"\x06status\x18\x05 \x01(\x0e2\x1d.eflow.ticket.v1.TicketStatusR\x06status\x122\n" +
+	"\aprovide\x18\x06 \x01(\x0e2\x18.eflow.ticket.v1.ProvideR\aprovide\x12\x1b\n" +
+	"\tcreate_by\x18\a \x01(\tR\bcreateBy\x12$\n" +
+	"\x0ecreate_by_name\x18\b \x01(\tR\fcreateByName\x12\x14\n" +
+	"\x05ctime\x18\t \x01(\x03R\x05ctime\x12\x14\n" +
+	"\x05wtime\x18\n" +
+	" \x01(\x03R\x05wtime\x120\n" +
+	"\x14process_instance_key\x18\v \x01(\tR\x12processInstanceKey\x12A\n" +
+	"\rpending_steps\x18\f \x03(\v2\x1c.eflow.ticket.v1.PendingStepR\fpendingSteps\x12+\n" +
+	"\x04data\x18\r \x01(\v2\x17.google.protobuf.StructR\x04data\x12.\n" +
+	"\x13process_start_error\x18\x0e \x01(\tR\x11processStartError\"F\n" +
+	"\x0fInspectResponse\x123\n" +
+	"\x06ticket\x18\x01 \x01(\v2\x1b.eflow.ticket.v1.TicketInfoR\x06ticket*E\n" +
 	"\aProvide\x12\x17\n" +
 	"\x13PROVIDE_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +
@@ -370,9 +836,18 @@ const file_eflow_ticket_v1_ticket_proto_rawDesc = "" +
 	"\tLARK_CARD\x10\x01\x12\t\n" +
 	"\x05EMAIL\x10\x02\x12\n" +
 	"\n" +
-	"\x06IN_APP\x10\x032l\n" +
-	"\rTicketService\x12[\n" +
-	"\fCreateTicket\x12$.eflow.ticket.v1.CreateTicketRequest\x1a%.eflow.ticket.v1.CreateTicketResponseB\xc2\x01\n" +
+	"\x06IN_APP\x10\x03*\x7f\n" +
+	"\fTicketStatus\x12\x1d\n" +
+	"\x19TICKET_STATUS_UNSPECIFIED\x10\x00\x12\t\n" +
+	"\x05START\x10\x01\x12\v\n" +
+	"\aPROCESS\x10\x02\x12\a\n" +
+	"\x03END\x10\x03\x12\f\n" +
+	"\bWITHDRAW\x10\x04\x12\x0f\n" +
+	"\vWITHDRAWING\x10\x05\x12\x10\n" +
+	"\fSTART_FAILED\x10\x062\xa8\x01\n" +
+	"\rTicketService\x12I\n" +
+	"\x06Submit\x12\x1e.eflow.ticket.v1.SubmitRequest\x1a\x1f.eflow.ticket.v1.SubmitResponse\x12L\n" +
+	"\aInspect\x12\x1f.eflow.ticket.v1.InspectRequest\x1a .eflow.ticket.v1.InspectResponseB\xc2\x01\n" +
 	"\x13com.eflow.ticket.v1B\vTicketProtoP\x01Z@github.com/Duke1616/eflow/api/proto/gen/eflow/ticket/v1;ticketv1\xa2\x02\x03ETX\xaa\x02\x0fEflow.Ticket.V1\xca\x02\x0fEflow\\Ticket\\V1\xe2\x02\x1bEflow\\Ticket\\V1\\GPBMetadata\xea\x02\x11Eflow::Ticket::V1b\x06proto3"
 
 var (
@@ -387,29 +862,42 @@ func file_eflow_ticket_v1_ticket_proto_rawDescGZIP() []byte {
 	return file_eflow_ticket_v1_ticket_proto_rawDescData
 }
 
-var file_eflow_ticket_v1_ticket_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_eflow_ticket_v1_ticket_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_eflow_ticket_v1_ticket_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_eflow_ticket_v1_ticket_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_eflow_ticket_v1_ticket_proto_goTypes = []any{
-	(Provide)(0),                 // 0: eflow.ticket.v1.Provide
-	(Channel)(0),                 // 1: eflow.ticket.v1.Channel
-	(*NotificationConf)(nil),     // 2: eflow.ticket.v1.NotificationConf
-	(*CreateTicketRequest)(nil),  // 3: eflow.ticket.v1.CreateTicketRequest
-	(*CreateTicketResponse)(nil), // 4: eflow.ticket.v1.CreateTicketResponse
-	(*structpb.Struct)(nil),      // 5: google.protobuf.Struct
+	(Provide)(0),             // 0: eflow.ticket.v1.Provide
+	(Channel)(0),             // 1: eflow.ticket.v1.Channel
+	(TicketStatus)(0),        // 2: eflow.ticket.v1.TicketStatus
+	(*NotificationConf)(nil), // 3: eflow.ticket.v1.NotificationConf
+	(*SubmitRequest)(nil),    // 4: eflow.ticket.v1.SubmitRequest
+	(*SubmitResponse)(nil),   // 5: eflow.ticket.v1.SubmitResponse
+	(*InspectRequest)(nil),   // 6: eflow.ticket.v1.InspectRequest
+	(*PendingStep)(nil),      // 7: eflow.ticket.v1.PendingStep
+	(*TicketInfo)(nil),       // 8: eflow.ticket.v1.TicketInfo
+	(*InspectResponse)(nil),  // 9: eflow.ticket.v1.InspectResponse
+	(*structpb.Struct)(nil),  // 10: google.protobuf.Struct
 }
 var file_eflow_ticket_v1_ticket_proto_depIdxs = []int32{
-	5, // 0: eflow.ticket.v1.NotificationConf.template_params:type_name -> google.protobuf.Struct
-	1, // 1: eflow.ticket.v1.NotificationConf.channel:type_name -> eflow.ticket.v1.Channel
-	0, // 2: eflow.ticket.v1.CreateTicketRequest.provide:type_name -> eflow.ticket.v1.Provide
-	5, // 3: eflow.ticket.v1.CreateTicketRequest.data:type_name -> google.protobuf.Struct
-	2, // 4: eflow.ticket.v1.CreateTicketRequest.notification_conf:type_name -> eflow.ticket.v1.NotificationConf
-	3, // 5: eflow.ticket.v1.TicketService.CreateTicket:input_type -> eflow.ticket.v1.CreateTicketRequest
-	4, // 6: eflow.ticket.v1.TicketService.CreateTicket:output_type -> eflow.ticket.v1.CreateTicketResponse
-	6, // [6:7] is the sub-list for method output_type
-	5, // [5:6] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	10, // 0: eflow.ticket.v1.NotificationConf.template_params:type_name -> google.protobuf.Struct
+	1,  // 1: eflow.ticket.v1.NotificationConf.channel:type_name -> eflow.ticket.v1.Channel
+	0,  // 2: eflow.ticket.v1.SubmitRequest.provide:type_name -> eflow.ticket.v1.Provide
+	10, // 3: eflow.ticket.v1.SubmitRequest.data:type_name -> google.protobuf.Struct
+	3,  // 4: eflow.ticket.v1.SubmitRequest.notification_conf:type_name -> eflow.ticket.v1.NotificationConf
+	2,  // 5: eflow.ticket.v1.SubmitResponse.status:type_name -> eflow.ticket.v1.TicketStatus
+	2,  // 6: eflow.ticket.v1.TicketInfo.status:type_name -> eflow.ticket.v1.TicketStatus
+	0,  // 7: eflow.ticket.v1.TicketInfo.provide:type_name -> eflow.ticket.v1.Provide
+	7,  // 8: eflow.ticket.v1.TicketInfo.pending_steps:type_name -> eflow.ticket.v1.PendingStep
+	10, // 9: eflow.ticket.v1.TicketInfo.data:type_name -> google.protobuf.Struct
+	8,  // 10: eflow.ticket.v1.InspectResponse.ticket:type_name -> eflow.ticket.v1.TicketInfo
+	4,  // 11: eflow.ticket.v1.TicketService.Submit:input_type -> eflow.ticket.v1.SubmitRequest
+	6,  // 12: eflow.ticket.v1.TicketService.Inspect:input_type -> eflow.ticket.v1.InspectRequest
+	5,  // 13: eflow.ticket.v1.TicketService.Submit:output_type -> eflow.ticket.v1.SubmitResponse
+	9,  // 14: eflow.ticket.v1.TicketService.Inspect:output_type -> eflow.ticket.v1.InspectResponse
+	13, // [13:15] is the sub-list for method output_type
+	11, // [11:13] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_eflow_ticket_v1_ticket_proto_init() }
@@ -422,8 +910,8 @@ func file_eflow_ticket_v1_ticket_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_eflow_ticket_v1_ticket_proto_rawDesc), len(file_eflow_ticket_v1_ticket_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   3,
+			NumEnums:      3,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

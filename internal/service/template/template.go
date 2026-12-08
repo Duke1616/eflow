@@ -27,6 +27,11 @@ type ITemplateCoreService interface {
 	CreateTemplate(ctx context.Context, req domain.Template) (int64, error)
 	// DetailTemplate 获取指定主键 ID 的单个模板的详细渲染属性及表单配置数据
 	DetailTemplate(ctx context.Context, id int64) (domain.Template, error)
+	// DetailTemplateByKey 按租户内唯一的业务寻址键检索模板配置，供外部系统集成以稳定标识替代自增 ID
+	DetailTemplateByKey(ctx context.Context, key string) (domain.Template, error)
+	// ResolveTemplate 统一解析对外模板寻址入参：template_id 与 template_key 二选一，
+	// 并在入口即校验模板已绑定可用工作流，避免外部调用方感知底层流程细节后收到无关报错
+	ResolveTemplate(ctx context.Context, id int64, key string) (domain.Template, error)
 	// FindByTemplateIds 根据一批给定的主键 ID 批量获取对应的模板领域模型列表
 	FindByTemplateIds(ctx context.Context, ids []int64) ([]domain.Template, error)
 	// DetailTemplateByExternalTemplateId 通过外部关联系统 ID (如飞书、企业微信的模板 UUID) 获取对应模板配置
@@ -147,10 +152,33 @@ func (s *templateService) FindOrCreateByWechat(ctx context.Context, req domain.W
 }
 
 func (s *templateService) CreateTemplate(ctx context.Context, req domain.Template) (int64, error) {
+	if req.Key == "" {
+		return 0, errs.BadRequest("TEMPLATE_KEY_INVALID", "模板 key 不能为空")
+	}
+	if err := domain.ValidateTemplateKey(req.Key); err != nil {
+		return 0, errs.BadRequest("TEMPLATE_KEY_INVALID", err.Error()).WithCause(err)
+	}
 	return s.repo.CreateTemplate(ctx, req)
 }
 
+// UpdateTemplate 覆盖更新模板属性。
+// 寻址键遵循“未设置可补一次、已设置后不可改”：给存量模板补 key 是最常见的接入运维动作，
+// 但已发布的 key 一旦被改名，所有以它寻址的外部集成都会静默失效（且失败点远在服务端之外），
+// 因此这条不变式必须在服务端硬性拦截。请求不带 key 时不触碰该列，兼容全部存量调用方。
 func (s *templateService) UpdateTemplate(ctx context.Context, t domain.Template) (int64, error) {
+	if err := domain.ValidateTemplateKey(t.Key); err != nil {
+		return 0, errs.BadRequest("TEMPLATE_KEY_INVALID", err.Error()).WithCause(err)
+	}
+	if t.Key != "" {
+		existing, err := s.repo.DetailTemplate(ctx, t.Id)
+		if err != nil {
+			return 0, fmt.Errorf("读取原工单模板失败: %w", err)
+		}
+		if existing.Key != "" && existing.Key != t.Key {
+			return 0, errs.Conflict("TEMPLATE_KEY_IMMUTABLE",
+				fmt.Sprintf("模板寻址键已发布为 %q，不可修改；确需更换请新建模板", existing.Key))
+		}
+	}
 	return s.repo.UpdateTemplate(ctx, t)
 }
 
@@ -163,6 +191,63 @@ func (s *templateService) DetailTemplate(ctx context.Context, id int64) (domain.
 		return domain.Template{}, fmt.Errorf("获取工单模板详情失败: %w", err)
 	}
 	return t, nil
+}
+
+func (s *templateService) DetailTemplateByKey(ctx context.Context, key string) (domain.Template, error) {
+	t, err := s.repo.DetailTemplateByKey(ctx, key)
+	if err != nil {
+		if errors.Is(err, repository.ErrTemplateNotFound) {
+			// 文案点明“或不属于当前租户”：key 的唯一口径是租户内，用错租户调用时呈现为同样的未找到，
+			// 若不提示这一点，集成方会误判成模板被删除而往错误方向排查
+			return domain.Template{}, errs.NotFound("TEMPLATE_NOT_FOUND",
+				fmt.Sprintf("模板寻址键 %q 不存在，或不属于当前租户", key)).WithCause(repository.ErrTemplateNotFound)
+		}
+		return domain.Template{}, fmt.Errorf("按寻址键获取工单模板详情失败: %w", err)
+	}
+	return t, nil
+}
+
+// ResolveTemplate 收口对外模板寻址语义，返回可直接驱动流程创建的模板（已确认绑定有效工作流）。
+// 把 workflow 校验前移到寻址阶段的原因：外部集成方只持有模板标识，若把“模板没挂流程”
+// 留到建单深处才暴露，抛出的错误文案对调用方毫无可操作性。
+func (s *templateService) ResolveTemplate(ctx context.Context, id int64, key string) (domain.Template, error) {
+	if err := domain.ValidateTemplateKey(key); err != nil {
+		return domain.Template{}, errs.BadRequest("TEMPLATE_KEY_INVALID", err.Error()).WithCause(err)
+	}
+
+	var (
+		tpl domain.Template
+		err error
+	)
+	switch {
+	case id > 0 && key != "":
+		return domain.Template{}, errs.BadRequest("TEMPLATE_ADDRESSING_AMBIGUOUS",
+			"template_id 与 template_key 只能二选一，同时传入会造成寻址歧义")
+	case key != "":
+		tpl, err = s.DetailTemplateByKey(ctx, key)
+	case id > 0:
+		tpl, err = s.DetailTemplate(ctx, id)
+	default:
+		return domain.Template{}, errs.BadRequest("TEMPLATE_ADDRESSING_REQUIRED",
+			"必须指定 template_id 或 template_key 之一")
+	}
+	if err != nil {
+		return domain.Template{}, err
+	}
+
+	if tpl.WorkflowId <= 0 {
+		return domain.Template{}, errs.BadRequest("TEMPLATE_WORKFLOW_UNBOUND",
+			fmt.Sprintf("工单模板 (%s) 未绑定有效的工作流流程", describeTemplateAddress(id, key)))
+	}
+	return tpl, nil
+}
+
+// describeTemplateAddress 还原调用方实际使用的寻址口径，保证错误文案回显的是对方传进来的标识而非内部主键
+func describeTemplateAddress(id int64, key string) string {
+	if key != "" {
+		return "key=" + key
+	}
+	return fmt.Sprintf("ID=%d", id)
 }
 
 func (s *templateService) ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64) ([]domain.Template, int64, error) {

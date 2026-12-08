@@ -197,6 +197,45 @@ func (c *MockITemplateCoreRepositoryDetailTemplateByExternalTemplateIdCall) DoAn
 	return c
 }
 
+// DetailTemplateByKey mocks base method.
+func (m *MockITemplateCoreRepository) DetailTemplateByKey(ctx context.Context, key string) (domain.Template, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DetailTemplateByKey", ctx, key)
+	ret0, _ := ret[0].(domain.Template)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DetailTemplateByKey indicates an expected call of DetailTemplateByKey.
+func (mr *MockITemplateCoreRepositoryMockRecorder) DetailTemplateByKey(ctx, key any) *MockITemplateCoreRepositoryDetailTemplateByKeyCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DetailTemplateByKey", reflect.TypeOf((*MockITemplateCoreRepository)(nil).DetailTemplateByKey), ctx, key)
+	return &MockITemplateCoreRepositoryDetailTemplateByKeyCall{Call: call}
+}
+
+// MockITemplateCoreRepositoryDetailTemplateByKeyCall wrap *gomock.Call
+type MockITemplateCoreRepositoryDetailTemplateByKeyCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockITemplateCoreRepositoryDetailTemplateByKeyCall) Return(arg0 domain.Template, arg1 error) *MockITemplateCoreRepositoryDetailTemplateByKeyCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockITemplateCoreRepositoryDetailTemplateByKeyCall) Do(f func(context.Context, string) (domain.Template, error)) *MockITemplateCoreRepositoryDetailTemplateByKeyCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockITemplateCoreRepositoryDetailTemplateByKeyCall) DoAndReturn(f func(context.Context, string) (domain.Template, error)) *MockITemplateCoreRepositoryDetailTemplateByKeyCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // FindByExternalTemplateId mocks base method.
 func (m *MockITemplateCoreRepository) FindByExternalTemplateId(ctx context.Context, externalTemplateId string) (domain.Template, error) {
 	m.ctrl.T.Helper()
@@ -1084,6 +1123,45 @@ func (c *MockITemplateRepositoryDetailTemplateByExternalTemplateIdCall) Do(f fun
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockITemplateRepositoryDetailTemplateByExternalTemplateIdCall) DoAndReturn(f func(context.Context, string) (domain.Template, error)) *MockITemplateRepositoryDetailTemplateByExternalTemplateIdCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// DetailTemplateByKey mocks base method.
+func (m *MockITemplateRepository) DetailTemplateByKey(ctx context.Context, key string) (domain.Template, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DetailTemplateByKey", ctx, key)
+	ret0, _ := ret[0].(domain.Template)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DetailTemplateByKey indicates an expected call of DetailTemplateByKey.
+func (mr *MockITemplateRepositoryMockRecorder) DetailTemplateByKey(ctx, key any) *MockITemplateRepositoryDetailTemplateByKeyCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DetailTemplateByKey", reflect.TypeOf((*MockITemplateRepository)(nil).DetailTemplateByKey), ctx, key)
+	return &MockITemplateRepositoryDetailTemplateByKeyCall{Call: call}
+}
+
+// MockITemplateRepositoryDetailTemplateByKeyCall wrap *gomock.Call
+type MockITemplateRepositoryDetailTemplateByKeyCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockITemplateRepositoryDetailTemplateByKeyCall) Return(arg0 domain.Template, arg1 error) *MockITemplateRepositoryDetailTemplateByKeyCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockITemplateRepositoryDetailTemplateByKeyCall) Do(f func(context.Context, string) (domain.Template, error)) *MockITemplateRepositoryDetailTemplateByKeyCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockITemplateRepositoryDetailTemplateByKeyCall) DoAndReturn(f func(context.Context, string) (domain.Template, error)) *MockITemplateRepositoryDetailTemplateByKeyCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

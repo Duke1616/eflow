@@ -19,6 +19,8 @@ var (
 	ErrTemplateNotFound = gorm.ErrRecordNotFound
 	// ErrTemplateGroupNotEmpty 删除分组前发现分组内仍存在模板
 	ErrTemplateGroupNotEmpty = errs.Conflict("TEMPLATE_GROUP_NOT_EMPTY", "请先删除分组下的模板后再删除分组")
+	// ErrTemplateKeyDuplicated 模板业务寻址键在同一租户内已被占用
+	ErrTemplateKeyDuplicated = errs.Conflict("TEMPLATE_KEY_DUPLICATED", "该模板 key 在当前租户下已被占用")
 )
 
 // ITemplateCoreRepository 工单模板核心防腐仓储子接口
@@ -31,6 +33,8 @@ type ITemplateCoreRepository interface {
 	FindByExternalTemplateId(ctx context.Context, externalTemplateId string) (domain.Template, error)
 	// DetailTemplate 获取对应主键 ID 的单个模板的详细属性与配置
 	DetailTemplate(ctx context.Context, id int64) (domain.Template, error)
+	// DetailTemplateByKey 按租户内唯一的业务寻址键检索模板详细属性，供外部系统集成以稳定标识替代自增 ID
+	DetailTemplateByKey(ctx context.Context, key string) (domain.Template, error)
 	// DeleteTemplate 根据 ID 物理删除模板，返回受影响的行数
 	DeleteTemplate(ctx context.Context, id int64) (int64, error)
 	// DetailTemplateByExternalTemplateId 通过外部模板 ID（如企微 OA 模板）获取模板的详情
@@ -98,7 +102,13 @@ func NewTemplateRepository(dao dao.ITemplateDAO) ITemplateRepository {
 // --- Template 仓储实现 ---
 
 func (repo *templateRepository) CreateTemplate(ctx context.Context, req domain.Template) (int64, error) {
-	return repo.dao.CreateTemplate(ctx, repo.toEntity(req))
+	id, err := repo.dao.CreateTemplate(ctx, repo.toEntity(req))
+	if errors.Is(err, dao.ErrTemplateKeyDuplicated) {
+		// template 表上唯一的唯一索引就是 uk_template_tenant_key（unique_hash 与 external_template_id 均为普通索引），
+		// 因此约束冲突可直接归因为寻址键重名，转成 409 供调用方程序化判别
+		return 0, ErrTemplateKeyDuplicated.WithCause(err)
+	}
+	return id, err
 }
 
 func (repo *templateRepository) FindByHash(ctx context.Context, hash string) (domain.Template, error) {
@@ -119,6 +129,14 @@ func (repo *templateRepository) FindByExternalTemplateId(ctx context.Context, ex
 
 func (repo *templateRepository) DetailTemplate(ctx context.Context, id int64) (domain.Template, error) {
 	t, err := repo.dao.DetailTemplate(ctx, id)
+	if err != nil {
+		return domain.Template{}, err
+	}
+	return repo.toDomain(t), nil
+}
+
+func (repo *templateRepository) DetailTemplateByKey(ctx context.Context, key string) (domain.Template, error) {
+	t, err := repo.dao.DetailTemplateByKey(ctx, key)
 	if err != nil {
 		return domain.Template{}, err
 	}
@@ -253,6 +271,7 @@ func (repo *templateRepository) toEntity(req domain.Template) dao.Template {
 
 	return dao.Template{
 		Id:                 req.Id,
+		Key:                toDAOTemplateKey(req.Key),
 		Name:               req.Name,
 		WorkflowId:         req.WorkflowId,
 		GroupId:            req.GroupId,
@@ -275,6 +294,7 @@ func (repo *templateRepository) toDomain(req dao.Template) domain.Template {
 
 	return domain.Template{
 		Id:                 req.Id,
+		Key:                lo.FromPtr(req.Key),
 		Name:               req.Name,
 		WorkflowId:         req.WorkflowId,
 		GroupId:            req.GroupId,
@@ -288,6 +308,15 @@ func (repo *templateRepository) toDomain(req dao.Template) domain.Template {
 		ScheduleOverrides:  toDomainScheduleOverrides(req.ScheduleOverrides.Val),
 		WechatOAControls:   req.WechatOAControls.Val,
 	}
+}
+
+// toDAOTemplateKey 空 key 必须落成 NULL 而不是空串：MySQL 唯一索引把多个空串判为互为重复值，
+// 若写空串则任何未启用寻址键的模板（即全部存量模板）都会创建失败。
+func toDAOTemplateKey(key string) *string {
+	if key == "" {
+		return nil
+	}
+	return &key
 }
 
 func toDAOScheduleOverrides(overrides domain.ScheduleOverrides) dao.ScheduleOverrides {

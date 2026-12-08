@@ -147,7 +147,7 @@ func (s *taskService) resolveRunnerByDispatch(ctx context.Context, templateID in
 // assembleRuntimeArgs 组装任务执行时的动态运行时参数。
 //
 // NOTE(架构兼容契约):
-// user_info 包含工单发起人账号与上下文属性，下游存量自动化脚本深度依赖此参数进行权限绑定与身份反查。
+// user_info 由服务端按发起人解析，避免表单输入覆盖自动化脚本使用的授权主体。
 // 需保持向后兼容，若远端用户服务异常，必须兜底提供包含基础账号标识的 JSON 结构，防止下游脚本解析中断。
 func (s *taskService) assembleRuntimeArgs(ctx context.Context, ticket domain.Ticket) (domain.TaskArgs, error) {
 	input := maps.Clone(ticket.Data)
@@ -162,6 +162,7 @@ func (s *taskService) assembleRuntimeArgs(ctx context.Context, ticket domain.Tic
 		input[form.Key] = form.Value
 	}
 
+	delete(input, "user_info")
 	if userInfo := s.resolveUserInfo(ctx, ticket.CreateBy); userInfo != "" {
 		input["user_info"] = userInfo
 	}

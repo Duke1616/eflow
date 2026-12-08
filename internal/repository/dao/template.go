@@ -3,9 +3,11 @@ package dao
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/Duke1616/eflow/pkg/sqlx"
+	"github.com/go-sql-driver/mysql"
 	"github.com/xen0n/go-workwx"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -30,6 +32,9 @@ type ScheduleOverrides map[string]ScheduleOverride
 
 // ErrTemplateGroupNotEmpty 删除分组前发现分组内仍存在模板
 var ErrTemplateGroupNotEmpty = errors.New("请先删除分组下的模板后再删除分组")
+
+// ErrTemplateKeyDuplicated 同一租户内该业务寻址键已被其它模板占用
+var ErrTemplateKeyDuplicated = errors.New("模板 key 已被占用")
 
 // TemplateFavorite 模版收藏实体定义
 type TemplateFavorite struct {
@@ -69,8 +74,13 @@ func (TemplateGroup) TableName() string {
 
 // Template 工单模版实体定义
 type Template struct {
-	Id                 int64                                     `gorm:"primaryKey;column:id;type:bigint;autoIncrement;comment:'工单模版自增ID'"`
-	TenantID           int64                                     `gorm:"column:tenant_id;type:bigint;not null;index;comment:'多租户隔离标识'"`
+	Id       int64 `gorm:"primaryKey;column:id;type:bigint;autoIncrement;comment:'工单模版自增ID'"`
+	TenantID int64 `gorm:"column:tenant_id;type:bigint;not null;index;uniqueIndex:uk_template_tenant_key,priority:1;comment:'多租户隔离标识'"`
+	// Key 必须声明为可空指针而非空串：MySQL 唯一索引容忍多个 NULL，但多个空串互为重复值，
+	// 若落成空串则任何未启用寻址键的存量模板在下一次创建时都会直接撞 1062。
+	// priority 把唯一性锁在 (tenant_id, key) 组合上：只声明在 Key 单列上会让 AutoMigrate 建出
+	// UNIQUE(key)，导致不同租户无法各自使用同名寻址键，与迁移脚本的口径相互矛盾
+	Key                *string                                   `gorm:"column:key;type:varchar(64);uniqueIndex:uk_template_tenant_key,priority:2;comment:'租户内唯一的模板业务寻址键'"`
 	Name               string                                    `gorm:"column:name;type:varchar(128);not null;comment:'工单模板展示名称'"`
 	WorkflowId         int64                                     `gorm:"column:workflow_id;type:bigint;not null;index;comment:'绑定的工作流流程ID'"`
 	GroupId            int64                                     `gorm:"column:group_id;type:bigint;not null;index;comment:'归属的模板分组ID'"`
@@ -102,6 +112,8 @@ type ITemplateCoreDAO interface {
 	FindByExternalTemplateId(ctx context.Context, externalTemplateId string) (Template, error)
 	// DetailTemplate 获取对应主键 ID 的单个工单模板的详细配置属性
 	DetailTemplate(ctx context.Context, id int64) (Template, error)
+	// DetailTemplateByKey 按租户内唯一的业务寻址键检索模板，供外部系统集成以稳定标识替代自增 ID
+	DetailTemplateByKey(ctx context.Context, key string) (Template, error)
 	// DetailTemplateByExternalTemplateId 通过外部第三方模板 ID 检索单个模板的详细属性
 	DetailTemplateByExternalTemplateId(ctx context.Context, externalId string) (Template, error)
 	// DeleteTemplate 根据主键 ID 删除指定的工单模板，返回受影响的物理行数
@@ -168,8 +180,26 @@ func (g *gormTemplateDAO) CreateTemplate(ctx context.Context, t Template) (int64
 	now := time.Now().UnixMilli()
 	t.Ctime = now
 	t.Utime = now
-	err := g.db.WithContext(ctx).Create(&t).Error
-	return t.Id, err
+	// NOTE: 并发创建同 key 模板时，应用层“先查后写”存在竞态窗口，唯一索引才是权威防线，
+	// 因此必须把驱动抛出的约束冲突翻译成可判别的哨兵，供上层映射成 409 而非 500。
+	if err := g.db.WithContext(ctx).Create(&t).Error; err != nil {
+		if isDuplicateKeyErr(err) {
+			return 0, ErrTemplateKeyDuplicated
+		}
+		return t.Id, err
+	}
+	return t.Id, nil
+}
+
+// isDuplicateKeyErr 判定唯一索引冲突。
+// MySQL 按驱动错误码 1062 精确匹配；本仓 DAO 测试跑在 sqlite 内存库上，该方言无 MySQL 错误码体系，
+// 退化为约束文案判定，避免为了一个判断把 go-sql-driver 提为直接依赖。
+func isDuplicateKeyErr(err error) bool {
+	var myErr *mysql.MySQLError
+	if errors.As(err, &myErr) {
+		return myErr.Number == 1062
+	}
+	return strings.Contains(err.Error(), "UNIQUE constraint failed")
 }
 
 func (g *gormTemplateDAO) FindByHash(ctx context.Context, hash string) (Template, error) {
@@ -187,6 +217,16 @@ func (g *gormTemplateDAO) FindByExternalTemplateId(ctx context.Context, external
 func (g *gormTemplateDAO) DetailTemplate(ctx context.Context, id int64) (Template, error) {
 	var t Template
 	err := g.db.WithContext(ctx).Where("id = ?", id).First(&t).Error
+	return t, err
+}
+
+// DetailTemplateByKey 按业务寻址键检索模板。
+// 租户边界由 gormx 插件自动织入，因此这里不写 tenant_id 条件：key 的“租户内唯一”本就是
+// 该隔离与 uk_template_tenant_key 联合索引共同保证的结果。
+// 注：key 是 MySQL 保留字，裸写会让方言直接报语法错，必须反引号包裹。
+func (g *gormTemplateDAO) DetailTemplateByKey(ctx context.Context, key string) (Template, error) {
+	var t Template
+	err := g.db.WithContext(ctx).Where("`key` = ?", key).First(&t).Error
 	return t, err
 }
 
@@ -213,13 +253,18 @@ func (g *gormTemplateDAO) UpdateTemplate(ctx context.Context, t Template) (int64
 		"schedule_overrides": t.ScheduleOverrides,
 		"utime":              time.Now().UnixMilli(),
 	}
+	// NOTE: 寻址键只在显式携带时落库。调用方（含企微模板同步）普遍以零值构造实体后整体覆盖更新，
+	// 若无条件写入会把已发布的 key 静默清空，导致外部集成寻址失败。
+	if t.Key != nil {
+		updates["key"] = t.Key
+	}
 	result := g.db.WithContext(ctx).Model(&Template{}).Where("id = ?", t.Id).Updates(updates)
 	return result.RowsAffected, result.Error
 }
 
 func (g *gormTemplateDAO) ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64) ([]Template, error) {
 	var ts []Template
-	query := g.db.WithContext(ctx).Select("id", "name", "workflow_id", "group_id", "icon", "create_type", "desc")
+	query := g.db.WithContext(ctx).Select("id", "key", "name", "workflow_id", "group_id", "icon", "create_type", "desc")
 	if groupId > 0 {
 		query = query.Where("group_id = ?", groupId)
 	}

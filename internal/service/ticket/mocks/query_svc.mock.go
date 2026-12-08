@@ -150,3 +150,18 @@ func (mr *MockQueryServiceMockRecorder) TaskTimeline(ctx, processInstID, offset,
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "TaskTimeline", reflect.TypeOf((*MockQueryService)(nil).TaskTimeline), ctx, processInstID, offset, limit)
 }
+
+// TraceTicket mocks base method.
+func (m *MockQueryService) TraceTicket(ctx context.Context, ticketID, bizID int64, key string) (domain.TicketTrace, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "TraceTicket", ctx, ticketID, bizID, key)
+	ret0, _ := ret[0].(domain.TicketTrace)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// TraceTicket indicates an expected call of TraceTicket.
+func (mr *MockQueryServiceMockRecorder) TraceTicket(ctx, ticketID, bizID, key any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "TraceTicket", reflect.TypeOf((*MockQueryService)(nil).TraceTicket), ctx, ticketID, bizID, key)
+}

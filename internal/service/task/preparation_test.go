@@ -456,22 +456,26 @@ func TestAssembleRuntimeArgsUserInfo(t *testing.T) {
 		userErr      error
 		wantUsername string
 		wantEmail    string
+		wantUnionID  string
 	}{
 		{
 			name: "成功通过用户服务查询并注入完整 user_info JSON",
 			ticket: domain.Ticket{
 				Id:       1001,
 				CreateBy: "mock_user",
-				Data:     domain.TicketData{"cluster_name": "mock-cluster"},
+				Data:     domain.TicketData{"cluster_name": "mock-cluster", "user_info": "表单传入的身份"},
 			},
 			user: &userv1.User{
 				Id:          101,
 				Username:    "mock_user",
 				DisplayName: "测试人员",
 				Email:       "mock_user@example.com",
+				LarkUserId:  "飞书租户用户标识",
+				LarkUnionId: "on_mock_user",
 			},
 			wantUsername: "mock_user",
 			wantEmail:    "mock_user@example.com",
+			wantUnionID:  "on_mock_user",
 		},
 		{
 			name: "远端服务异常时安全兜底生成包含 username 的基础结构",
@@ -500,6 +504,11 @@ func TestAssembleRuntimeArgsUserInfo(t *testing.T) {
 			err = json.Unmarshal([]byte(args["user_info"].(string)), &parsed)
 			require.NoError(t, err)
 			require.Equal(t, tc.wantUsername, parsed["username"])
+			if tc.wantUnionID == "" {
+				require.NotContains(t, parsed, "lark_union_id")
+			} else {
+				require.Equal(t, tc.wantUnionID, parsed["lark_union_id"])
+			}
 			if tc.wantEmail != "" {
 				require.Equal(t, tc.wantEmail, parsed["email"])
 			}

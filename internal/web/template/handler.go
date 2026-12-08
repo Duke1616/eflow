@@ -112,7 +112,7 @@ func (h *Handler) CreateTemplate(ctx *ginx.Context, req CreateTemplateReq) (ginx
 
 	id, err := h.svc.CreateTemplate(ctx.Context, d)
 	if err != nil {
-		return SystemErrorResult, err
+		return h.translateTemplateError(err), err
 	}
 
 	return ginx.Result{
@@ -261,7 +261,7 @@ func (h *Handler) UpdateTemplate(ctx *ginx.Context, req UpdateTemplateReq) (ginx
 
 	affectedRows, err := h.svc.UpdateTemplate(ctx.Context, d)
 	if err != nil {
-		return SystemErrorResult, err
+		return h.translateTemplateError(err), err
 	}
 
 	return ginx.Result{
@@ -416,6 +416,19 @@ func (h *Handler) ListTemplateGroupSummary(ctx *ginx.Context) (ginx.Result, erro
 	}, nil
 }
 
+// translateTemplateError 按业务语义码还原模板写路径的错误响应。
+// 未做这层转换前，寻址键重名、寻址键不可改这类调用方可自助修复的配置错误会被统一压成 500001 系统错误，
+// 前端只看到“系统错误”，无从判断该改哪个字段。
+func (h *Handler) translateTemplateError(err error) ginx.Result {
+	if bizErr, ok := errors.AsType[*errs.Error](err); ok {
+		return ginx.Result{Code: int(bizErr.Code), Msg: bizErr.Message}
+	}
+	if errors.Is(err, templateSvc.ErrTemplateNotFound) {
+		return ErrTemplateNotFound
+	}
+	return SystemErrorResult
+}
+
 func (h *Handler) translateGroupError(err error) ginx.Result {
 	if bizErr, ok := errors.AsType[*errs.Error](err); ok {
 		return ginx.Result{Code: int(bizErr.Code), Msg: bizErr.Message}
@@ -473,6 +486,7 @@ func (h *Handler) toDomain(req CreateTemplateReq) (domain.Template, error) {
 
 	return domain.Template{
 		Name:              req.Name,
+		Key:               req.Key,
 		WorkflowId:        req.WorkflowId,
 		GroupId:           req.GroupId,
 		Icon:              req.Icon,
@@ -489,6 +503,7 @@ func (h *Handler) toTemplateVo(req domain.Template) Template {
 	options, _ := json.Marshal(req.Options)
 	return Template{
 		Id:                req.Id,
+		Key:               req.Key,
 		Name:              req.Name,
 		WorkflowId:        req.WorkflowId,
 		GroupId:           req.GroupId,
@@ -508,6 +523,7 @@ func (h *Handler) toTemplateJsonVo(req domain.Template) TemplateJson {
 
 	return TemplateJson{
 		Id:                req.Id,
+		Key:               req.Key,
 		Name:              req.Name,
 		WorkflowId:        req.WorkflowId,
 		GroupId:           req.GroupId,
@@ -523,6 +539,7 @@ func (h *Handler) toTemplateJsonVo(req domain.Template) TemplateJson {
 func (h *Handler) toTemplateListItemVo(req domain.Template) TemplateListItem {
 	return TemplateListItem{
 		Id:         req.Id,
+		Key:        req.Key,
 		Name:       req.Name,
 		WorkflowId: req.WorkflowId,
 		GroupId:    req.GroupId,
@@ -556,6 +573,7 @@ func (h *Handler) toUpdateDomain(req UpdateTemplateReq) (domain.Template, error)
 	return domain.Template{
 		Id:                req.Id,
 		Name:              req.Name,
+		Key:               req.Key,
 		Desc:              req.Desc,
 		Icon:              req.Icon,
 		GroupId:           req.GroupId,
