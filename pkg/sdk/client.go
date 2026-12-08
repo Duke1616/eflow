@@ -42,17 +42,28 @@ func WithDefaultTenant(tenantID int64) ClientOption {
 // WithBizID 为客户端设置固定业务来源 ID，适用于未接入 EIAM 的调用方。
 func WithBizID(id int64) ClientOption {
 	return func(c *Client) {
+		c.serviceCode = ""
 		c.bizSource = func(context.Context) (int64, error) {
 			return id, nil
 		}
 	}
 }
 
+// WithService 为客户端设置 EIAM 服务编码，由 eflow 服务端按当前租户向 EIAM 解析真实业务来源 ID。
+// 调用方无需直连 EIAM；与 WithBizID / WithEIAMService 同时传入时，后设置的选项生效。
+func WithService(code string) ClientOption {
+	return func(c *Client) {
+		c.serviceCode = strings.TrimSpace(code)
+		c.bizSource = nil
+	}
+}
+
 // WithEIAMService 通过 EIAM gRPC 按注册服务码解析业务来源 ID。
 // 连接应配置 EIAM 所需的鉴权与租户拦截器，由调用方负责关闭。
-// 与 WithBizID 同时传入时，后设置的选项生效。
+// 与 WithBizID / WithService 同时传入时，后设置的选项生效。
 func WithEIAMService(conn grpc.ClientConnInterface, code string) ClientOption {
 	return func(c *Client) {
+		c.serviceCode = ""
 		directory := servicev1.NewServiceDirectoryClient(conn)
 		code := strings.TrimSpace(code)
 		c.bizSource = func(ctx context.Context) (int64, error) {
@@ -86,6 +97,7 @@ type Client struct {
 	svc           ticketv1.TicketServiceClient
 	closer        io.Closer
 	defaultTenant int64
+	serviceCode   string
 	bizSource     func(context.Context) (int64, error)
 	dialOpts      []grpcpkg.ClientOption
 }
@@ -191,11 +203,13 @@ func (c *Client) Submit(ctx context.Context, in SubmitInput) (*SubmitResult, err
 	}
 
 	if req.GetKey() != "" {
-		bizID, err := c.resolveBizID(ctx)
-		if err != nil {
+		if err := c.applyBizSource(
+			ctx,
+			func(id int64) { req.BizSource = &ticketv1.SubmitRequest_BizId{BizId: id} },
+			func(code string) { req.BizSource = &ticketv1.SubmitRequest_ServiceCode{ServiceCode: code} },
+		); err != nil {
 			return nil, err
 		}
-		req.BizId = bizID
 	}
 
 	resp, err := c.svc.Submit(ctx, req)
@@ -213,32 +227,49 @@ func (c *Client) Inspect(ctx context.Context, ref TicketRef) (*Ticket, error) {
 	}
 
 	if ref.useDefaultBizID && ref.key != "" {
-		bizID, err := c.resolveBizID(ctx)
-		if err != nil {
+		if err := c.applyBizSource(ctx, func(id int64) { ref.bizID = id }, func(code string) { ref.serviceCode = code }); err != nil {
 			return nil, err
 		}
-		ref.bizID = bizID
 	}
 
 	if err := ref.validate(); err != nil {
 		return nil, err
 	}
 
-	resp, err := c.svc.Inspect(ctx, &ticketv1.InspectRequest{
+	inspectReq := &ticketv1.InspectRequest{
 		TicketId: ref.id,
-		BizId:    ref.bizID,
 		Key:      ref.key,
-	})
+	}
+	if ref.bizID > 0 {
+		inspectReq.BizSource = &ticketv1.InspectRequest_BizId{BizId: ref.bizID}
+	} else if ref.serviceCode != "" {
+		inspectReq.BizSource = &ticketv1.InspectRequest_ServiceCode{ServiceCode: ref.serviceCode}
+	}
+
+	resp, err := c.svc.Inspect(ctx, inspectReq)
 	if err != nil {
 		return nil, FromStatus(err)
 	}
 	return toTicket(resp.GetTicket()), nil
 }
 
+func (c *Client) applyBizSource(ctx context.Context, setBizID func(int64), setService func(string)) error {
+	if c.serviceCode != "" {
+		setService(c.serviceCode)
+		return nil
+	}
+	bizID, err := c.resolveBizID(ctx)
+	if err != nil {
+		return err
+	}
+	setBizID(bizID)
+	return nil
+}
+
 func (c *Client) resolveBizID(ctx context.Context) (int64, error) {
 	if c.bizSource == nil {
 		return 0, &Error{Code: codes.InvalidArgument, Reason: ReasonInvalidParameter,
-			Message: "使用业务单号时请配置 WithEIAMService 或 WithBizID"}
+			Message: "使用业务单号时请配置 WithService、WithEIAMService 或 WithBizID"}
 	}
 	id, err := c.bizSource(ctx)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	ticketv1 "github.com/Duke1616/eflow/api/proto/gen/eflow/ticket/v1"
+	servicev1 "github.com/Duke1616/eflow/api/proto/gen/eiam/service/v1"
 	"github.com/Duke1616/eflow/internal/domain"
 	"github.com/Duke1616/eflow/internal/errs"
 	templateSvc "github.com/Duke1616/eflow/internal/service/template"
@@ -28,16 +29,18 @@ type TicketServer struct {
 	svc         ticketSvc.Service
 	templateSvc templateSvc.Service
 	querySvc    ticketSvc.QueryService
+	directory   servicev1.ServiceDirectoryClient
 	logger      *elog.Component
 }
 
 // NewTicketServer 构造工单 gRPC 服务端实例，直接返回 ticketv1.TicketServiceServer 接口。
 func NewTicketServer(svc ticketSvc.Service, templateSvc templateSvc.Service,
-	querySvc ticketSvc.QueryService) ticketv1.TicketServiceServer {
+	querySvc ticketSvc.QueryService, directory servicev1.ServiceDirectoryClient) ticketv1.TicketServiceServer {
 	return &TicketServer{
 		svc:         svc,
 		templateSvc: templateSvc,
 		querySvc:    querySvc,
+		directory:   directory,
 		logger:      elog.DefaultLogger,
 	}
 }
@@ -101,8 +104,12 @@ func (s *TicketServer) submit(ctx context.Context, req *ticketv1.SubmitRequest) 
 	}
 
 	key := strings.TrimSpace(req.GetKey())
-	if req.GetBizId() < 0 || ((key == "") != (req.GetBizId() == 0)) {
-		return nil, errs.BadRequest("INVALID_PARAMETER", "biz_id 与 key 需要同时填写")
+	bizID, err := s.resolveBizID(ctx, req.GetBizId(), req.GetServiceCode())
+	if err != nil {
+		return nil, err
+	}
+	if (key == "") != (bizID == 0) {
+		return nil, errs.BadRequest("INVALID_PARAMETER", "biz_id/service_code 与 key 需要同时填写")
 	}
 	if utf8.RuneCountInString(key) > 64 {
 		return nil, errs.BadRequest("INVALID_PARAMETER", "业务单号最多 64 个字符")
@@ -118,7 +125,7 @@ func (s *TicketServer) submit(ctx context.Context, req *ticketv1.SubmitRequest) 
 	formData := toDomainStruct(req.GetData())
 
 	ticket := domain.Ticket{
-		BizID: req.GetBizId(),
+		BizID: bizID,
 		Key:   key,
 		// 以 key 寻址时请求里没有 template_id，必须回填解析出的真实主键，否则工单与模板失联
 		TemplateId: tpl.Id,
@@ -161,7 +168,16 @@ func (s *TicketServer) inspect(ctx context.Context, req *ticketv1.InspectRequest
 		return nil, err
 	}
 
-	trace, err := s.querySvc.TraceTicket(ctx, req.GetTicketId(), req.GetBizId(), strings.TrimSpace(req.GetKey()))
+	key := strings.TrimSpace(req.GetKey())
+	if req.GetTicketId() > 0 && (req.GetBizId() > 0 || strings.TrimSpace(req.GetServiceCode()) != "" || key != "") {
+		return nil, errs.BadRequest("INVALID_PARAMETER", "ticket_id 与 (biz_id/service_code + key) 只能二选一")
+	}
+	bizID, err := s.resolveBizID(ctx, req.GetBizId(), req.GetServiceCode())
+	if err != nil {
+		return nil, err
+	}
+
+	trace, err := s.querySvc.TraceTicket(ctx, req.GetTicketId(), bizID, key)
 	if err != nil {
 		return nil, err
 	}
@@ -170,6 +186,31 @@ func (s *TicketServer) inspect(ctx context.Context, req *ticketv1.InspectRequest
 		return nil, err
 	}
 	return &ticketv1.InspectResponse{Ticket: info}, nil
+}
+
+// resolveBizID 统一解析工单业务来源 ID：优先使用显式 biz_id，传入 service_code 时托管给 EIAM 解析。
+func (s *TicketServer) resolveBizID(ctx context.Context, bizID int64, serviceCode string) (int64, error) {
+	code := strings.TrimSpace(serviceCode)
+	if bizID < 0 {
+		return 0, errs.BadRequest("INVALID_PARAMETER", "biz_id 不能为负数")
+	}
+	if bizID > 0 && code != "" {
+		return 0, errs.BadRequest("INVALID_PARAMETER", "biz_id 与 service_code 只能二选一")
+	}
+	if code == "" {
+		return bizID, nil
+	}
+	if s.directory == nil {
+		return 0, fmt.Errorf("未配置 EIAM 服务目录客户端，无法解析 service_code %q", code)
+	}
+	reply, err := s.directory.ResolveService(ctx, &servicev1.ResolveServiceRequest{Code: code})
+	if err != nil {
+		return 0, fmt.Errorf("解析 EIAM 服务 %q 失败: %w", code, err)
+	}
+	if reply.GetId() <= 0 {
+		return 0, fmt.Errorf("EIAM 服务 %q 返回无效 ID: %d", code, reply.GetId())
+	}
+	return reply.GetId(), nil
 }
 
 // toTicketInfo 投影对外快照。CreateBy 刻意保留原始账号，展示名单独走 CreateByName：

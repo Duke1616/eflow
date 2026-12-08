@@ -669,3 +669,32 @@ func TestSubmitRetriesServiceLookupAfterTransientError(t *testing.T) {
 	require.Equal(t, 2, calls)
 	require.Equal(t, 1, submits)
 }
+
+func TestWithServicePassesServiceCodeToServer(t *testing.T) {
+	var gotSubmit *ticketv1.SubmitRequest
+	var gotInspect *ticketv1.InspectRequest
+	client := newTestClient(t, &fakeServer{
+		submitFn: func(_ context.Context, req *ticketv1.SubmitRequest) (*ticketv1.SubmitResponse, error) {
+			gotSubmit = req
+			return &ticketv1.SubmitResponse{Id: 101}, nil
+		},
+		inspectFn: func(_ context.Context, req *ticketv1.InspectRequest) (*ticketv1.InspectResponse, error) {
+			gotInspect = req
+			return &ticketv1.InspectResponse{Ticket: &ticketv1.TicketInfo{Id: 101, BizId: 17}}, nil
+		},
+	}, WithDefaultTenant(2), WithService("headscale"))
+
+	_, err := client.Submit(context.Background(), SubmitInput{
+		Key:      "headscale-node-6",
+		Template: ByTemplateKey("headscale-node-admission"),
+		CreateBy: "headscale-webhook",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "headscale", gotSubmit.GetServiceCode())
+	assert.Zero(t, gotSubmit.GetBizId())
+
+	_, err = client.Inspect(context.Background(), ByKey("headscale-node-6"))
+	require.NoError(t, err)
+	assert.Equal(t, "headscale", gotInspect.GetServiceCode())
+	assert.Zero(t, gotInspect.GetBizId())
+}

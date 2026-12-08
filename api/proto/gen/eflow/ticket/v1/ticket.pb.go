@@ -254,10 +254,14 @@ func (x *NotificationConf) GetChannel() Channel {
 }
 
 type SubmitRequest struct {
-	state      protoimpl.MessageState `protogen:"open.v1"`
-	BizId      int64                  `protobuf:"varint,1,opt,name=biz_id,json=bizId,proto3" json:"biz_id,omitempty"`                // EIAM 服务目录 ID
-	Key        string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`                                  // 服务内稳定业务单号，与 biz_id 一起填写
-	TemplateId int64                  `protobuf:"varint,3,opt,name=template_id,json=templateId,proto3" json:"template_id,omitempty"` // 所关联的页面渲染模板 ID (系统将自动解析绑定的流程引擎版本)
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to BizSource:
+	//
+	//	*SubmitRequest_BizId
+	//	*SubmitRequest_ServiceCode
+	BizSource  isSubmitRequest_BizSource `protobuf_oneof:"biz_source"`
+	Key        string                    `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`                                  // 服务内稳定业务单号，与 biz_source 一起填写
+	TemplateId int64                     `protobuf:"varint,3,opt,name=template_id,json=templateId,proto3" json:"template_id,omitempty"` // 所关联的页面渲染模板 ID (系统将自动解析绑定的流程引擎版本)
 	// Deprecated: Marked as deprecated in eflow/ticket/v1/ticket.proto.
 	WorkflowId       int64             `protobuf:"varint,4,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`                  // [已废弃] 调用方无需传递，由系统根据 template_id 自行解析工作流
 	Provide          Provide           `protobuf:"varint,5,opt,name=provide,proto3,enum=eflow.ticket.v1.Provide" json:"provide,omitempty"`             // 工单来源渠道提供商
@@ -302,11 +306,29 @@ func (*SubmitRequest) Descriptor() ([]byte, []int) {
 	return file_eflow_ticket_v1_ticket_proto_rawDescGZIP(), []int{1}
 }
 
+func (x *SubmitRequest) GetBizSource() isSubmitRequest_BizSource {
+	if x != nil {
+		return x.BizSource
+	}
+	return nil
+}
+
 func (x *SubmitRequest) GetBizId() int64 {
 	if x != nil {
-		return x.BizId
+		if x, ok := x.BizSource.(*SubmitRequest_BizId); ok {
+			return x.BizId
+		}
 	}
 	return 0
+}
+
+func (x *SubmitRequest) GetServiceCode() string {
+	if x != nil {
+		if x, ok := x.BizSource.(*SubmitRequest_ServiceCode); ok {
+			return x.ServiceCode
+		}
+	}
+	return ""
 }
 
 func (x *SubmitRequest) GetKey() string {
@@ -365,6 +387,22 @@ func (x *SubmitRequest) GetTemplateKey() string {
 	}
 	return ""
 }
+
+type isSubmitRequest_BizSource interface {
+	isSubmitRequest_BizSource()
+}
+
+type SubmitRequest_BizId struct {
+	BizId int64 `protobuf:"varint,1,opt,name=biz_id,json=bizId,proto3,oneof"` // EIAM 服务目录 ID
+}
+
+type SubmitRequest_ServiceCode struct {
+	ServiceCode string `protobuf:"bytes,10,opt,name=service_code,json=serviceCode,proto3,oneof"` // EIAM 服务编码，由服务端按当前租户向 EIAM 解析真实 biz_id，调用方无需直连 EIAM
+}
+
+func (*SubmitRequest_BizId) isSubmitRequest_BizSource() {}
+
+func (*SubmitRequest_ServiceCode) isSubmitRequest_BizSource() {}
 
 type SubmitResponse struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
@@ -438,10 +476,14 @@ func (x *SubmitResponse) GetProcessInstanceKey() string {
 // 之所以不开放按 template_key 或发起人检索，是为了让读路径与写路径共用同一套已建索引，
 // 避免为对外 convenience 引入全表扫描
 type InspectRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TicketId      int64                  `protobuf:"varint,1,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"` // 建单返回的工单实例 ID
-	BizId         int64                  `protobuf:"varint,2,opt,name=biz_id,json=bizId,proto3" json:"biz_id,omitempty"`          // EIAM 服务目录 ID，需与 key 组合使用
-	Key           string                 `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`                            // 建单时调用方传入的工单业务 Key
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	TicketId int64                  `protobuf:"varint,1,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"` // 建单返回的工单实例 ID
+	// Types that are valid to be assigned to BizSource:
+	//
+	//	*InspectRequest_BizId
+	//	*InspectRequest_ServiceCode
+	BizSource     isInspectRequest_BizSource `protobuf_oneof:"biz_source"`
+	Key           string                     `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"` // 建单时调用方传入的工单业务 Key
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -483,11 +525,29 @@ func (x *InspectRequest) GetTicketId() int64 {
 	return 0
 }
 
+func (x *InspectRequest) GetBizSource() isInspectRequest_BizSource {
+	if x != nil {
+		return x.BizSource
+	}
+	return nil
+}
+
 func (x *InspectRequest) GetBizId() int64 {
 	if x != nil {
-		return x.BizId
+		if x, ok := x.BizSource.(*InspectRequest_BizId); ok {
+			return x.BizId
+		}
 	}
 	return 0
+}
+
+func (x *InspectRequest) GetServiceCode() string {
+	if x != nil {
+		if x, ok := x.BizSource.(*InspectRequest_ServiceCode); ok {
+			return x.ServiceCode
+		}
+	}
+	return ""
 }
 
 func (x *InspectRequest) GetKey() string {
@@ -496,6 +556,22 @@ func (x *InspectRequest) GetKey() string {
 	}
 	return ""
 }
+
+type isInspectRequest_BizSource interface {
+	isInspectRequest_BizSource()
+}
+
+type InspectRequest_BizId struct {
+	BizId int64 `protobuf:"varint,2,opt,name=biz_id,json=bizId,proto3,oneof"` // EIAM 服务目录 ID，需与 key 组合使用
+}
+
+type InspectRequest_ServiceCode struct {
+	ServiceCode string `protobuf:"bytes,4,opt,name=service_code,json=serviceCode,proto3,oneof"` // EIAM 服务编码，需与 key 组合使用
+}
+
+func (*InspectRequest_BizId) isInspectRequest_BizSource() {}
+
+func (*InspectRequest_ServiceCode) isInspectRequest_BizSource() {}
 
 // 当前挂起的人工待办步骤
 type PendingStep struct {
@@ -775,9 +851,11 @@ const file_eflow_ticket_v1_ticket_proto_rawDesc = "" +
 	"\vtemplate_id\x18\x01 \x01(\x03R\n" +
 	"templateId\x12@\n" +
 	"\x0ftemplate_params\x18\x02 \x01(\v2\x17.google.protobuf.StructR\x0etemplateParams\x122\n" +
-	"\achannel\x18\x03 \x01(\x0e2\x18.eflow.ticket.v1.ChannelR\achannel\"\xef\x02\n" +
-	"\rSubmitRequest\x12\x15\n" +
-	"\x06biz_id\x18\x01 \x01(\x03R\x05bizId\x12\x10\n" +
+	"\achannel\x18\x03 \x01(\x0e2\x18.eflow.ticket.v1.ChannelR\achannel\"\xa4\x03\n" +
+	"\rSubmitRequest\x12\x17\n" +
+	"\x06biz_id\x18\x01 \x01(\x03H\x00R\x05bizId\x12#\n" +
+	"\fservice_code\x18\n" +
+	" \x01(\tH\x00R\vserviceCode\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x1f\n" +
 	"\vtemplate_id\x18\x03 \x01(\x03R\n" +
 	"templateId\x12#\n" +
@@ -787,16 +865,21 @@ const file_eflow_ticket_v1_ticket_proto_rawDesc = "" +
 	"\tcreate_by\x18\x06 \x01(\tR\bcreateBy\x12+\n" +
 	"\x04data\x18\a \x01(\v2\x17.google.protobuf.StructR\x04data\x12N\n" +
 	"\x11notification_conf\x18\b \x01(\v2!.eflow.ticket.v1.NotificationConfR\x10notificationConf\x12!\n" +
-	"\ftemplate_key\x18\t \x01(\tR\vtemplateKey\"\x9b\x01\n" +
+	"\ftemplate_key\x18\t \x01(\tR\vtemplateKeyB\f\n" +
+	"\n" +
+	"biz_source\"\x9b\x01\n" +
 	"\x0eSubmitResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x125\n" +
 	"\x06status\x18\x03 \x01(\x0e2\x1d.eflow.ticket.v1.TicketStatusR\x06status\x120\n" +
-	"\x14process_instance_key\x18\x04 \x01(\tR\x12processInstanceKey\"V\n" +
+	"\x14process_instance_key\x18\x04 \x01(\tR\x12processInstanceKey\"\x8b\x01\n" +
 	"\x0eInspectRequest\x12\x1b\n" +
-	"\tticket_id\x18\x01 \x01(\x03R\bticketId\x12\x15\n" +
-	"\x06biz_id\x18\x02 \x01(\x03R\x05bizId\x12\x10\n" +
-	"\x03key\x18\x03 \x01(\tR\x03key\"\xa7\x01\n" +
+	"\tticket_id\x18\x01 \x01(\x03R\bticketId\x12\x17\n" +
+	"\x06biz_id\x18\x02 \x01(\x03H\x00R\x05bizId\x12#\n" +
+	"\fservice_code\x18\x04 \x01(\tH\x00R\vserviceCode\x12\x10\n" +
+	"\x03key\x18\x03 \x01(\tR\x03keyB\f\n" +
+	"\n" +
+	"biz_source\"\xa7\x01\n" +
 	"\vPendingStep\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x1b\n" +
@@ -904,6 +987,14 @@ func init() { file_eflow_ticket_v1_ticket_proto_init() }
 func file_eflow_ticket_v1_ticket_proto_init() {
 	if File_eflow_ticket_v1_ticket_proto != nil {
 		return
+	}
+	file_eflow_ticket_v1_ticket_proto_msgTypes[1].OneofWrappers = []any{
+		(*SubmitRequest_BizId)(nil),
+		(*SubmitRequest_ServiceCode)(nil),
+	}
+	file_eflow_ticket_v1_ticket_proto_msgTypes[3].OneofWrappers = []any{
+		(*InspectRequest_BizId)(nil),
+		(*InspectRequest_ServiceCode)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	ticketv1 "github.com/Duke1616/eflow/api/proto/gen/eflow/ticket/v1"
+	servicev1 "github.com/Duke1616/eflow/api/proto/gen/eiam/service/v1"
 	"github.com/Duke1616/eflow/internal/domain"
 	"github.com/Duke1616/eflow/internal/errs"
 	templateSvc "github.com/Duke1616/eflow/internal/service/template"
@@ -13,6 +14,7 @@ import (
 	"github.com/Duke1616/eiam/pkg/ctxutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -80,7 +82,7 @@ func TestTicketServer_Submit(t *testing.T) {
 		return &ticketv1.SubmitRequest{
 			TemplateId: 10,
 			CreateBy:   "zhangsan",
-			BizId:      100,
+			BizSource:  &ticketv1.SubmitRequest_BizId{BizId: 100},
 			Key:        "fetcher:batch:100",
 		}
 	}
@@ -292,7 +294,7 @@ func TestTicketServer_Submit(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			server := NewTicketServer(tc.mockTicket(), tc.mockTpl(), &mockQueryService{})
+			server := NewTicketServer(tc.mockTicket(), tc.mockTpl(), &mockQueryService{}, nil)
 			resp, err := server.Submit(tc.ctx, tc.req)
 			if tc.wantStatus != codes.OK {
 				requireStatus(t, err, tc.wantStatus, tc.wantReason)
@@ -328,6 +330,7 @@ func TestTicketServer_SubmitEchoesProcessInstance(t *testing.T) {
 			},
 		},
 		&mockQueryService{},
+		nil,
 	)
 
 	resp, err := server.Submit(tenantCtx(), &ticketv1.SubmitRequest{TemplateId: 10, CreateBy: "zhangsan"})
@@ -417,7 +420,7 @@ func TestTicketServer_Inspect(t *testing.T) {
 		{
 			name:       "按 biz_id 与 key 组合寻址",
 			ctx:        tenantCtx(),
-			req:        &ticketv1.InspectRequest{BizId: 100, Key: "cmdb:host:1"},
+			req:        &ticketv1.InspectRequest{BizSource: &ticketv1.InspectRequest_BizId{BizId: 100}, Key: "cmdb:host:1"},
 			trace:      pendingTrace,
 			wantLocate: locator{bizID: 100, key: "cmdb:host:1"},
 		},
@@ -444,6 +447,7 @@ func TestTicketServer_Inspect(t *testing.T) {
 						return tc.trace, tc.traceErr
 					},
 				},
+				nil,
 			)
 
 			resp, err := server.Inspect(tc.ctx, tc.req)
@@ -554,4 +558,61 @@ func TestEnumMapping(t *testing.T) {
 			assert.Equal(t, tc.want, toDomainChannel(tc.channel))
 		}
 	})
+}
+
+type mockServiceDirectoryClient struct {
+	resolveFn func(ctx context.Context, req *servicev1.ResolveServiceRequest) (*servicev1.ResolveServiceResponse, error)
+}
+
+func (m *mockServiceDirectoryClient) ResolveService(ctx context.Context, in *servicev1.ResolveServiceRequest, _ ...grpc.CallOption) (*servicev1.ResolveServiceResponse, error) {
+	return m.resolveFn(ctx, in)
+}
+
+func TestTicketServer_ResolveServiceCode(t *testing.T) {
+	dir := &mockServiceDirectoryClient{
+		resolveFn: func(_ context.Context, req *servicev1.ResolveServiceRequest) (*servicev1.ResolveServiceResponse, error) {
+			assert.Equal(t, "headscale", req.GetCode())
+			return &servicev1.ResolveServiceResponse{Id: 17}, nil
+		},
+	}
+
+	var gotBizID int64
+	server := NewTicketServer(
+		&mockTicketService{
+			createBizTicketFn: func(_ context.Context, ticket domain.Ticket) (domain.Ticket, error) {
+				gotBizID = ticket.BizID
+				return domain.Ticket{Id: 1145, Key: ticket.Key, BizID: ticket.BizID, Status: domain.START}, nil
+			},
+		},
+		&mockTemplateService{
+			resolveTemplateFn: func(context.Context, int64, string) (domain.Template, error) {
+				return domain.Template{Id: 10, WorkflowId: 30}, nil
+			},
+		},
+		&mockQueryService{
+			traceTicketFn: func(_ context.Context, _ int64, bizID int64, key string) (domain.TicketTrace, error) {
+				assert.Equal(t, int64(17), bizID)
+				assert.Equal(t, "headscale-node-6", key)
+				return domain.TicketTrace{Ticket: domain.Ticket{Id: 1145, BizID: 17, Key: key, Status: domain.START}}, nil
+			},
+		},
+		dir,
+	)
+
+	resp, err := server.Submit(tenantCtx(), &ticketv1.SubmitRequest{
+		BizSource:   &ticketv1.SubmitRequest_ServiceCode{ServiceCode: "headscale"},
+		Key:         "headscale-node-6",
+		TemplateKey: "headscale-node-admission",
+		CreateBy:    "headscale-webhook",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, int64(1145), resp.GetId())
+	assert.Equal(t, int64(17), gotBizID)
+
+	inspectResp, err := server.Inspect(tenantCtx(), &ticketv1.InspectRequest{
+		BizSource: &ticketv1.InspectRequest_ServiceCode{ServiceCode: "headscale"},
+		Key:       "headscale-node-6",
+	})
+	require.NoError(t, err)
+	assert.Equal(t, int64(17), inspectResp.GetTicket().GetBizId())
 }

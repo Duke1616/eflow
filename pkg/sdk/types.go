@@ -123,6 +123,7 @@ func (r TemplateRef) validate() error {
 type TicketRef struct {
 	id              int64
 	bizID           int64
+	serviceCode     string
 	key             string
 	useDefaultBizID bool
 }
@@ -143,21 +144,22 @@ func ByKey(key string) TicketRef {
 }
 
 func (r TicketRef) validate() error {
-	if r.id <= 0 && r.key == "" && r.bizID <= 0 {
+	hasBiz := r.bizID > 0 || r.serviceCode != ""
+	if r.id <= 0 && r.key == "" && !hasBiz {
 		return &Error{
 			Code:    codes.InvalidArgument,
 			Reason:  ReasonTicketAddressingRequired,
 			Message: "必须指定 ByTicketID 或 ByBizKey",
 		}
 	}
-	if r.id > 0 && (r.bizID > 0 || r.key != "") {
+	if r.id > 0 && (hasBiz || r.key != "") {
 		return &Error{
 			Code:    codes.InvalidArgument,
 			Reason:  ReasonTicketAddressingAmbiguous,
 			Message: "Ticket ID 与 (BizID+Key) 只能二选一",
 		}
 	}
-	if r.id <= 0 && (r.bizID <= 0 || r.key == "") {
+	if r.id <= 0 && (!hasBiz || r.key == "") {
 		// 工单 Key 在库内不保证唯一，缺少 BizID 或 Key 时在本地直接拦截，避免服务端随机命中历史数据
 		return &Error{
 			Code:    codes.InvalidArgument,

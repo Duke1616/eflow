@@ -163,7 +163,7 @@ var (
 		etask.NewClient,
 
 		// 导出具体的 Client，直接满足底层 Service 的注入需求！
-		wire.FieldsOf(new(*eiam.EIAMClient), "UserClient", "DepartmentClient"),
+		wire.FieldsOf(new(*eiam.EIAMClient), "UserClient", "DepartmentClient", "ServiceDirectoryClient"),
 		wire.FieldsOf(new(*ealert.EALERTClient), "TeamClient", "NotificationClient", "TemplateClient", "OnCallClient"),
 	)
 	// GrpcSet gRPC 内部服务端点装配集合
