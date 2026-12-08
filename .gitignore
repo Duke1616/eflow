@@ -1,7 +1,29 @@
+# 二进制产物
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# 测试与缓存产物
+*.out
+*.test
+.cache/
+
+# IDE 与环境配置
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+
+# 含真实凭据的运行时配置（Headscale API Key / MySQL DSN / gRPC token）
+# 入库模板见 config/config.yaml.example
 config/prod.toml
 config/config.yaml
-logs/
-**/logs/
-*.log
-.idea/
 internal/test/config.yaml
+
+# 日志输出
+logs/
+*.log
