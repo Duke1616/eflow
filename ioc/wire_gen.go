@@ -77,7 +77,7 @@ func InitApp() (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	ticketService := ticket.NewService(ticketRepository, service, iEngine, workflowService, ticketEventProducer)
+	ticketService := ticket.NewService(ticketRepository, service, iEngine, workflowService, ticketEventProducer, userServiceClient)
 	dispatchDAO := dao.NewDispatchDAO(db)
 	dispatchRepository := repository.NewDispatchRepository(dispatchDAO)
 	templateReader := dispatch.NewTemplateReader(iTemplateRepository)

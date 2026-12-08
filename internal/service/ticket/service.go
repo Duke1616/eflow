@@ -9,10 +9,12 @@ import (
 	"strconv"
 	"strings"
 
+	userv1 "github.com/Duke1616/eflow/api/proto/gen/eiam/user/v1"
 	"github.com/Duke1616/eflow/internal/domain"
 	"github.com/Duke1616/eflow/internal/errs"
 	"github.com/Duke1616/eflow/internal/event"
 	"github.com/Duke1616/eflow/internal/pkg/flowdsl"
+	"github.com/Duke1616/eflow/internal/pkg/identity"
 	"github.com/Duke1616/eflow/internal/repository"
 	engineSvc "github.com/Duke1616/eflow/internal/service/engine"
 	templateSvc "github.com/Duke1616/eflow/internal/service/template"
@@ -78,19 +80,21 @@ type ticketService struct {
 	engine      engineSvc.IEngine
 	workflowSvc workflowSvc.Service
 	producer    TicketEventProducer
+	userSvc     userv1.UserServiceClient
 	l           *elog.Component
 }
 
 // NewService 构造工单业务服务实现类
 func NewService(repo repository.TicketRepository, templateSvc templateSvc.Service,
 	engine engineSvc.IEngine, workflowSvc workflowSvc.Service,
-	producer TicketEventProducer) Service {
+	producer TicketEventProducer, userSvc userv1.UserServiceClient) Service {
 	return &ticketService{
 		repo:        repo,
 		templateSvc: templateSvc,
 		engine:      engine,
 		workflowSvc: workflowSvc,
 		producer:    producer,
+		userSvc:     userSvc,
 		l:           elog.DefaultLogger,
 	}
 }
@@ -133,6 +137,9 @@ func (s *ticketService) CreateBizTicket(ctx context.Context, ticket domain.Ticke
 			return existingTicket, nil
 		}
 	}
+
+	// 解析工单创建人
+	ticket.CreateBy = s.resolveCreateBy(ctx, ticket)
 
 	// 创建新工单
 	bizTicket, created, err := s.repo.CreateBizTicket(ctx, ticket)
@@ -803,4 +810,21 @@ func (s *ticketService) UpdateTitle(ctx context.Context, ticketId int64, title s
 		return fmt.Errorf("更新工单标题失败: %w", err)
 	}
 	return nil
+}
+
+// resolveCreateBy 按流程配置的申请人字段与来源（如 feishu.union_id）将系统代提单的 CreateBy
+// 映射为真实 EIAM 账号；未配置策略、未命中或查询异常时保留原值，不阻断建单。
+func (s *ticketService) resolveCreateBy(ctx context.Context, ticket domain.Ticket) string {
+	if s.workflowSvc == nil || s.userSvc == nil || ticket.WorkflowId <= 0 {
+		return ticket.CreateBy
+	}
+	flow, err := s.workflowSvc.Find(ctx, ticket.WorkflowId)
+	if err != nil {
+		s.l.Warn("建单解析流程策略失败，保留原始提单人",
+			elog.Int64("workflowId", ticket.WorkflowId),
+			elog.String("createBy", ticket.CreateBy),
+			elog.FieldErr(err))
+		return ticket.CreateBy
+	}
+	return identity.ResolveApplicantUsername(ctx, s.userSvc, flow.ResolveFlowPolicy(), ticket.Data, ticket.CreateBy)
 }

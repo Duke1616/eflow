@@ -6,7 +6,10 @@ import (
 	"errors"
 	"testing"
 
+	userv1 "github.com/Duke1616/eflow/api/proto/gen/eiam/user/v1"
+	usermocks "github.com/Duke1616/eflow/api/proto/gen/eiam/user/v1/mocks"
 	"github.com/Duke1616/eflow/internal/domain"
+	"github.com/Duke1616/eflow/internal/pkg/flowdsl"
 	"github.com/Duke1616/eflow/internal/repository"
 	repomocks "github.com/Duke1616/eflow/internal/repository/mocks"
 	enginemocks "github.com/Duke1616/eflow/internal/service/engine/mocks"
@@ -366,7 +369,7 @@ func TestTicketService_Pass(t *testing.T) {
 			defer ctrl.Finish()
 
 			repo, dispatcherStub, wfStub := tc.mock(ctrl)
-			svc := NewService(repo, nil, dispatcherStub, wfStub, nil)
+			svc := NewService(repo, nil, dispatcherStub, wfStub, nil, nil)
 
 			err := svc.Pass(context.Background(), tc.ticketId, tc.taskId, tc.operator, tc.isAdmin, tc.comment, tc.extraData)
 			if tc.wantErr != nil {
@@ -572,7 +575,7 @@ func TestTicketService_Reject(t *testing.T) {
 				wf = tc.mockWf(ctrl)
 			}
 			repo, dispatcherStub := tc.mock(ctrl)
-			svc := NewService(repo, nil, dispatcherStub, wf, nil)
+			svc := NewService(repo, nil, dispatcherStub, wf, nil, nil)
 
 			err := svc.Reject(context.Background(), 1001, tc.taskId, tc.operator, tc.isAdmin, tc.comment, tc.targetNodeId, tc.terminate)
 			if tc.wantErr != nil {
@@ -693,7 +696,7 @@ func TestTicketService_Transfer(t *testing.T) {
 				wf = tc.mockWf(ctrl)
 			}
 			repo, dispatcherStub := tc.mock(ctrl)
-			svc := NewService(repo, nil, dispatcherStub, wf, nil)
+			svc := NewService(repo, nil, dispatcherStub, wf, nil, nil)
 
 			err := svc.Transfer(context.Background(), 1001, tc.taskId, tc.operator, tc.isAdmin, tc.targetUsers)
 			if tc.wantErr != nil {
@@ -883,7 +886,7 @@ func TestTicketService_GetTaskFormConfig(t *testing.T) {
 			defer ctrl.Finish()
 
 			repo, dispatcherStub, wfStub := tc.mock(ctrl)
-			svc := NewService(repo, nil, dispatcherStub, wfStub, nil)
+			svc := NewService(repo, nil, dispatcherStub, wfStub, nil, nil)
 
 			cfg, err := svc.GetTaskFormConfig(context.Background(), 1001, tc.taskId, tc.workflowId)
 			if tc.wantErr {
@@ -1033,7 +1036,7 @@ func TestTicketService_GetRejectTargets(t *testing.T) {
 				wf = tc.mockWf(ctrl)
 			}
 			repo, dispatcher := tc.mock(ctrl)
-			svc := NewService(repo, nil, dispatcher, wf, nil)
+			svc := NewService(repo, nil, dispatcher, wf, nil, nil)
 
 			targets, err := svc.GetRejectTargets(context.Background(), 1001, "task_1")
 			if tc.wantErr {
@@ -1080,7 +1083,7 @@ func TestTicketService_GetByProcessInstanceScoped(t *testing.T) {
 			repo.EXPECT().DetailByProcessInstanceScoped(gomock.Any(), domain.NewID("inst_1")).
 				Return(tc.repoTicket, tc.repoErr)
 
-			svc := NewService(repo, nil, nil, nil, nil)
+			svc := NewService(repo, nil, nil, nil, nil, nil)
 			ticket, err := svc.GetByProcessInstanceScoped(context.Background(), domain.NewID("inst_1"))
 			if tc.wantErr != nil {
 				assert.ErrorIs(t, err, tc.wantErr)
@@ -1114,4 +1117,45 @@ func TestCreateBizTicketReusesExistingWithoutStartingWorkflowAgain(t *testing.T)
 	got, err := svc.CreateBizTicket(context.Background(), req)
 	require.NoError(t, err)
 	require.Equal(t, existing, got)
+}
+
+func TestCreateBizTicketResolvesCreateByFromWorkflowPolicy(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	repo := repomocks.NewMockTicketRepository(ctrl)
+	wf := workflowmocks.NewMockService(ctrl)
+	userMock := usermocks.NewMockUserServiceClient(ctrl)
+
+	wf.EXPECT().Find(gomock.Any(), int64(3)).Return(domain.Workflow{
+		Id:         3,
+		EngineType: domain.EngineTypeFlowx,
+		FlowPolicy: domain.FlowPolicy{
+			AllowReject:     true,
+			ApplicantField:  "username",
+			ApplicantSource: string(flowdsl.IdentitySourceFeishuUnion),
+		},
+	}, nil)
+	userMock.EXPECT().QueryByIdentities(gomock.Any(), &userv1.QueryByIdentitiesReq{
+		IdentityType: string(flowdsl.IdentitySourceFeishuUnion),
+		Values:       []string{"on_ce14d7"},
+	}).Return(&userv1.QueryUsersResp{
+		Users: []*userv1.User{{Id: 6, Username: "luankz"}},
+	}, nil)
+
+	want := domain.Ticket{
+		BizID: 17, Key: "headscale-node-6", WorkflowId: 3, TemplateId: 4,
+		Provide: domain.SYSTEM, CreateBy: "luankz",
+		Data: domain.TicketData{"username": "on_ce14d7"},
+	}
+	created := want
+	created.Id = 1148
+	repo.EXPECT().CreateBizTicket(gomock.Any(), want).Return(created, false, nil)
+
+	svc := NewService(repo, nil, nil, wf, nil, userMock)
+	got, err := svc.CreateBizTicket(context.Background(), domain.Ticket{
+		BizID: 17, Key: "headscale-node-6", WorkflowId: 3, TemplateId: 4,
+		Provide: domain.SYSTEM, CreateBy: "headscale-webhook",
+		Data: domain.TicketData{"username": "on_ce14d7"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "luankz", got.CreateBy)
 }
