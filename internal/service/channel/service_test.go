@@ -328,6 +328,7 @@ func TestChannelActionService_DispatchAction(t *testing.T) {
 				Action:        domain.ChannelActionReject,
 				TaskID:        domain.NewID(5242),
 				TicketID:      2735,
+				Comment:       "不符合要求",
 			},
 			mockSetup: func(mockResolver *channelmocks.MockIChannelIdentityResolver, mockTicket *ticketmocks.MockService, mockWithdrawal *withdrawalmocks.MockService) {
 				mockTicket.EXPECT().GetByID(gomock.Any(), int64(2735)).Return(domain.Ticket{
@@ -339,12 +340,35 @@ func TestChannelActionService_DispatchAction(t *testing.T) {
 					Return(&userv1.User{Username: "zhangsan", IsAdmin: false}, nil)
 				mockTicket.EXPECT().GetTaskPolicy(gomock.Any(), int64(2735), "5242").
 					Return(domain.FlowPolicy{}, ticketSvc.ErrTaskAlreadyFinished)
-				mockTicket.EXPECT().Reject(gomock.Any(), int64(2735), "5242", "zhangsan", false, "无", "", false).
+				mockTicket.EXPECT().Reject(gomock.Any(), int64(2735), "5242", "zhangsan", false, "不符合要求", "", false).
 					Return(ticketSvc.ErrTaskAlreadyFinished)
 			},
 			wantSuccess: false,
 			wantRemark:  "当前节点任务已经结束，无法进行驳回",
 			wantInvalid: true,
+		},
+		{
+			name: "驳回未填写原因时阻断且不废除卡片",
+			evt: domain.ChannelActionEvent{
+				Channel:       domain.ChannelFeishu,
+				ChannelUserID: "bcegag66",
+				Action:        domain.ChannelActionReject,
+				TaskID:        domain.NewID(5242),
+				TicketID:      2735,
+				Comment:       "   ",
+			},
+			mockSetup: func(mockResolver *channelmocks.MockIChannelIdentityResolver, mockTicket *ticketmocks.MockService, mockWithdrawal *withdrawalmocks.MockService) {
+				mockTicket.EXPECT().GetByID(gomock.Any(), int64(2735)).Return(domain.Ticket{
+					Id:      2735,
+					Status:  domain.PROCESS,
+					Process: domain.Process{EngineType: domain.EngineTypeFlowx},
+				}, nil)
+				mockResolver.EXPECT().ResolveUser(gomock.Any(), domain.ChannelFeishu, "bcegag66", domain.EngineTypeFlowx, domain.NewID(5242)).
+					Return(&userv1.User{Username: "zhangsan", IsAdmin: false}, nil)
+			},
+			wantSuccess: false,
+			wantRemark:  "驳回操作未生效: 驳回时必须填写审批备注（驳回原因）",
+			wantInvalid: false,
 		},
 		{
 			name: "仅允许直接否决时渠道驳回自动走终止模式",

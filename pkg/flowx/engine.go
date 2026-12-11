@@ -585,22 +585,25 @@ func (e *flowEngine) doReject(ctx context.Context, req RejectReq) error {
 	if err := session.UpdateTask(ctx, task); err != nil {
 		return err
 	}
-	e.publisher.Publish(ctx, NewTaskEvent(EventTaskRejected, session.Instance(), &node, task, req.Operator, req.Comment))
 
 	// 2. 原子清理当前批次中其余未处理的兄弟任务
 	if err := e.cancelPendingSiblingTasks(ctx, session, task); err != nil {
 		return err
 	}
 
-	// 3. 若明确指定直接终止，流程置为终态 Rejected 并广播流程终止事件
+	// 3. 若明确指定直接终止，先将流程置为终态 Rejected 再广播事件，
+	// 确保下游监听器在接收 EventTaskRejected 时能准确识别终态，避免误发“退回/可撤销”卡片
 	if req.Terminate {
 		session.Instance().Reject()
 		if err := session.SaveInstance(ctx); err != nil {
 			return err
 		}
+		e.publisher.Publish(ctx, NewTaskEvent(EventTaskRejected, session.Instance(), &node, task, req.Operator, req.Comment))
 		e.publisher.Publish(ctx, NewProcessEvent(EventProcessRejected, session.Instance(), req.Operator, req.Comment))
 		return session.Flush(ctx)
 	}
+
+	e.publisher.Publish(ctx, NewTaskEvent(EventTaskRejected, session.Instance(), &node, task, req.Operator, req.Comment))
 
 	// 4. 解析驳回回退的目标节点集合（自选定点 vs 许可类别内自动回溯）
 	targetNodes, err := resolveRejectTargets(session, task, req)

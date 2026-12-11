@@ -240,6 +240,10 @@ func (l *FlowxNotificationListener) handleTaskRejected(ctx context.Context, inst
 	if evt.Task == nil {
 		return
 	}
+	// 直接否决终止的流程已进入终态，不再向发起人推送带“撤销”按钮的退回通知卡片
+	if evt.Instance != nil && evt.Instance.Status == flowxModel.InstanceRejected {
+		return
+	}
 
 	rejectTime := ""
 	if !evt.Task.FinishTime.IsZero() {

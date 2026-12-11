@@ -41,7 +41,8 @@ func (s *channelActionService) DispatchAction(ctx context.Context, evt domain.Ch
 		ctx = ctxutil.WithTenantID(ctx, evt.TenantID)
 	}
 
-	comment := strings.TrimSpace(evt.Comment)
+	rawComment := strings.TrimSpace(evt.Comment)
+	comment := rawComment
 	if comment == "" {
 		comment = "无"
 	}
@@ -126,7 +127,7 @@ func (s *channelActionService) DispatchAction(ctx context.Context, evt domain.Ch
 	case domain.ChannelActionPass:
 		return s.handlePass(ctx, evt, engineType, operator, isAdmin, comment)
 	case domain.ChannelActionReject:
-		return s.handleReject(ctx, evt, engineType, operator, isAdmin, comment)
+		return s.handleReject(ctx, evt, engineType, operator, isAdmin, rawComment)
 	case domain.ChannelActionRevoke:
 		return s.handleRevoke(ctx, evt, operator, isAdmin, comment)
 	default:
@@ -158,6 +159,18 @@ func (s *channelActionService) handlePass(ctx context.Context, evt domain.Channe
 
 // handleReject 统一处理审批驳回逻辑
 func (s *channelActionService) handleReject(ctx context.Context, evt domain.ChannelActionEvent, _ domain.EngineType, operator string, isAdmin bool, comment string) (*domain.ChannelActionResult, error) {
+	// 驳回/否决属于逆向阻断操作，必须要求审批人填写明确原因，不得以“无”静默放行；
+	// 返回 ShouldInvalidateCard=false 以便用户直接在原卡片输入框补充备注后重新提交
+	if strings.TrimSpace(comment) == "" {
+		return &domain.ChannelActionResult{
+			Success:  false,
+			Action:   domain.ChannelActionReject,
+			Operator: operator,
+			Remark:   "驳回操作未生效: 驳回时必须填写审批备注（驳回原因）",
+			Error:    fmt.Errorf("%w: 驳回时必须填写审批备注", domain.ErrInvalidParameter),
+		}, nil
+	}
+
 	terminate := false
 	// 飞书等外部渠道卡片目前仅提供单一“拒绝”按钮，需根据工作流驳回策略自动推导是否走直接否决，
 	// 避免流程仅配置“直接否决”时因硬编码退回修改而被策略校验拦截

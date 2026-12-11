@@ -162,6 +162,37 @@ func TestFlowxNotificationListener_OnEvent(t *testing.T) {
 			},
 		},
 		{
+			name: "直接否决终止流程时不推送带撤销按钮的退回卡片",
+			event: flowx.Event{
+				Type: flowx.EventTaskRejected,
+				Instance: &flowxModel.Instance{
+					ID:          "inst_terminate_001",
+					BusinessKey: "1004",
+					Status:      flowxModel.InstanceRejected,
+				},
+				Task: &flowxModel.Task{
+					NodeID:     "node_mgr",
+					NodeName:   "主管审批",
+					Assignee:   "bob_mgr",
+					Comment:    "不予立项",
+					FinishTime: time.Date(2026, 11, 11, 10, 0, 0, 0, time.UTC),
+				},
+			},
+			setupMock: func(repo *repomocks.MockTicketRepository, wf *wfmocks.MockService) {
+				repo.EXPECT().Detail(gomock.Any(), int64(1004)).
+					Return(domain.Ticket{
+						Id:         1004,
+						WorkflowId: 20,
+						CreateBy:   "alice",
+					}, nil)
+				wf.EXPECT().Find(gomock.Any(), int64(20)).
+					Return(domain.Workflow{Id: 20, Name: "采购流程"}, nil)
+			},
+			assertFn: func(t *testing.T, s, u, c, ch *mockSendStrategy) {
+				assert.Equal(t, 0, s.calls)
+			},
+		},
+		{
 			name: "抄送节点触发抄送通知",
 			event: flowx.Event{
 				Type: flowx.EventNodeEntered,
