@@ -64,6 +64,8 @@ type Service interface {
 	GetTaskFormConfig(ctx context.Context, ticketId int64, taskId string, workflowId int64) (TaskFormConfig, error)
 	// GetRejectTargets 查询当前任务节点允许驳回的目标节点候选列表
 	GetRejectTargets(ctx context.Context, ticketId int64, taskId string) ([]domain.RejectTarget, error)
+	// GetTaskPolicy 获取指定任务节点适用的流转与审批治理策略
+	GetTaskPolicy(ctx context.Context, ticketId int64, taskId string) (domain.FlowPolicy, error)
 	// UpdateTitle 重命名工单自定义标题
 	UpdateTitle(ctx context.Context, ticketId int64, title string) error
 }
@@ -513,6 +515,15 @@ func (s *ticketService) GetRejectTargets(ctx context.Context, ticketId int64, ta
 		}
 		return allowHistory
 	}), nil
+}
+
+// GetTaskPolicy 获取指定任务节点适用的流转与审批治理策略
+func (s *ticketService) GetTaskPolicy(ctx context.Context, ticketId int64, taskId string) (domain.FlowPolicy, error) {
+	opCtx, err := s.loadTaskContext(ctx, ticketId, taskId)
+	if err != nil {
+		return domain.FlowPolicy{}, err
+	}
+	return s.getTaskPolicy(ctx, opCtx), nil
 }
 
 // Transfer 审批任务转签指派

@@ -337,12 +337,68 @@ func TestChannelActionService_DispatchAction(t *testing.T) {
 				}, nil)
 				mockResolver.EXPECT().ResolveUser(gomock.Any(), domain.ChannelFeishu, "bcegag66", domain.EngineTypeFlowx, domain.NewID(5242)).
 					Return(&userv1.User{Username: "zhangsan", IsAdmin: false}, nil)
+				mockTicket.EXPECT().GetTaskPolicy(gomock.Any(), int64(2735), "5242").
+					Return(domain.FlowPolicy{}, ticketSvc.ErrTaskAlreadyFinished)
 				mockTicket.EXPECT().Reject(gomock.Any(), int64(2735), "5242", "zhangsan", false, "无", "", false).
 					Return(ticketSvc.ErrTaskAlreadyFinished)
 			},
 			wantSuccess: false,
 			wantRemark:  "当前节点任务已经结束，无法进行驳回",
 			wantInvalid: true,
+		},
+		{
+			name: "仅允许直接否决时渠道驳回自动走终止模式",
+			evt: domain.ChannelActionEvent{
+				Channel:       domain.ChannelFeishu,
+				ChannelUserID: "bcegag66",
+				Action:        domain.ChannelActionReject,
+				TaskID:        domain.NewID(5242),
+				TicketID:      2735,
+				Comment:       "不符合立项标准",
+			},
+			mockSetup: func(mockResolver *channelmocks.MockIChannelIdentityResolver, mockTicket *ticketmocks.MockService, mockWithdrawal *withdrawalmocks.MockService) {
+				mockTicket.EXPECT().GetByID(gomock.Any(), int64(2735)).Return(domain.Ticket{
+					Id:      2735,
+					Status:  domain.PROCESS,
+					Process: domain.Process{EngineType: domain.EngineTypeFlowx},
+				}, nil)
+				mockResolver.EXPECT().ResolveUser(gomock.Any(), domain.ChannelFeishu, "bcegag66", domain.EngineTypeFlowx, domain.NewID(5242)).
+					Return(&userv1.User{Username: "zhangsan", IsAdmin: false}, nil)
+				mockTicket.EXPECT().GetTaskPolicy(gomock.Any(), int64(2735), "5242").Return(domain.FlowPolicy{
+					AllowReject: true,
+					RejectModes: []domain.RejectMode{domain.RejectModeTerminate},
+				}, nil)
+				mockTicket.EXPECT().Reject(gomock.Any(), int64(2735), "5242", "zhangsan", false, "不符合立项标准", "", true).Return(nil)
+			},
+			wantSuccess: true,
+			wantRemark:  "你已驳回该申请, 批注：不符合立项标准",
+		},
+		{
+			name: "同时允许退回修改和直接否决时渠道驳回默认走退回模式",
+			evt: domain.ChannelActionEvent{
+				Channel:       domain.ChannelFeishu,
+				ChannelUserID: "bcegag66",
+				Action:        domain.ChannelActionReject,
+				TaskID:        domain.NewID(5242),
+				TicketID:      2735,
+				Comment:       "请补充材料",
+			},
+			mockSetup: func(mockResolver *channelmocks.MockIChannelIdentityResolver, mockTicket *ticketmocks.MockService, mockWithdrawal *withdrawalmocks.MockService) {
+				mockTicket.EXPECT().GetByID(gomock.Any(), int64(2735)).Return(domain.Ticket{
+					Id:      2735,
+					Status:  domain.PROCESS,
+					Process: domain.Process{EngineType: domain.EngineTypeFlowx},
+				}, nil)
+				mockResolver.EXPECT().ResolveUser(gomock.Any(), domain.ChannelFeishu, "bcegag66", domain.EngineTypeFlowx, domain.NewID(5242)).
+					Return(&userv1.User{Username: "zhangsan", IsAdmin: false}, nil)
+				mockTicket.EXPECT().GetTaskPolicy(gomock.Any(), int64(2735), "5242").Return(domain.FlowPolicy{
+					AllowReject: true,
+					RejectModes: []domain.RejectMode{domain.RejectModeStarter, domain.RejectModeTerminate},
+				}, nil)
+				mockTicket.EXPECT().Reject(gomock.Any(), int64(2735), "5242", "zhangsan", false, "请补充材料", "", false).Return(nil)
+			},
+			wantSuccess: true,
+			wantRemark:  "你已驳回该申请, 批注：请补充材料",
 		},
 		{
 			name: "无权审批时阻断但不废除卡片",

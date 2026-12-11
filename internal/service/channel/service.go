@@ -158,11 +158,27 @@ func (s *channelActionService) handlePass(ctx context.Context, evt domain.Channe
 
 // handleReject 统一处理审批驳回逻辑
 func (s *channelActionService) handleReject(ctx context.Context, evt domain.ChannelActionEvent, _ domain.EngineType, operator string, isAdmin bool, comment string) (*domain.ChannelActionResult, error) {
-	err := s.ticketSvc.Reject(ctx, evt.TicketID, evt.TaskID.String(), operator, isAdmin, comment, "", false)
+	terminate := false
+	// 飞书等外部渠道卡片目前仅提供单一“拒绝”按钮，需根据工作流驳回策略自动推导是否走直接否决，
+	// 避免流程仅配置“直接否决”时因硬编码退回修改而被策略校验拦截
+	if evt.TicketID > 0 {
+		if policy, err := s.ticketSvc.GetTaskPolicy(ctx, evt.TicketID, evt.TaskID.String()); err == nil {
+			terminate = resolveChannelRejectTerminate(policy)
+		} else {
+			s.logger.Warn("获取任务流转策略失败，驳回动作降级为默认退回模式",
+				elog.Int64("ticketID", evt.TicketID),
+				elog.String("taskID", evt.TaskID.String()),
+				elog.FieldErr(err),
+			)
+		}
+	}
+
+	err := s.ticketSvc.Reject(ctx, evt.TicketID, evt.TaskID.String(), operator, isAdmin, comment, "", terminate)
 	if err != nil {
 		s.logger.Error("渠道审批[驳回]执行失败",
 			elog.String("taskID", evt.TaskID.String()),
 			elog.String("operator", operator),
+			elog.Any("terminate", terminate),
 			elog.FieldErr(err),
 		)
 
@@ -175,6 +191,16 @@ func (s *channelActionService) handleReject(ctx context.Context, evt domain.Chan
 		Operator: operator,
 		Remark:   fmt.Sprintf("你已驳回该申请, 批注：%s", comment),
 	}, nil
+}
+
+// resolveChannelRejectTerminate 根据流程治理策略推导外部渠道单一“拒绝”按钮对应的终结语义：
+// 仅当流程允许直接否决且不允许退回修改时，自动走直接否决（terminate=true）；
+// 若允许退回修改（或完全禁止驳回），保持 false 交由底层统一执行或拦截。
+func resolveChannelRejectTerminate(policy domain.FlowPolicy) bool {
+	if !policy.CanReject() {
+		return false
+	}
+	return policy.CanTerminate() && !policy.CanReturn()
 }
 
 // buildTaskActionFailureResult 构造审批动作失败时的统一返回结果
