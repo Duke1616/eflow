@@ -59,6 +59,39 @@ func TestField(t *testing.T) {
 	assert.True(t, foundAssets)
 }
 
+func TestGetFields_FormatsCounterValues(t *testing.T) {
+	testCases := []struct {
+		name      string
+		fieldType string
+		precision any
+		value     any
+		want      string
+	}{
+		{name: "流程变量中的整数端口", fieldType: "inputNumber", precision: float64(0), value: "443.000000", want: "443"},
+		{name: "工单中原始整数端口", fieldType: "inputNumber", precision: 0, value: float64(443), want: "443"},
+		{name: "整数计数器中的历史小数值", fieldType: "inputNumber", precision: 0, value: "1.250000", want: "1.250000"},
+		{name: "小数计数器保留尾零", fieldType: "inputNumber", precision: 2, value: "1.000000", want: "1.000000"},
+		{name: "未设置精度的计数器保留原样", fieldType: "inputNumber", value: "1.000000", want: "1.000000"},
+		{name: "普通文本保留原样", fieldType: "input", value: "443.000000", want: "443.000000"},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			rule := Rule{Type: tc.fieldType, Field: "port", Title: "目标端口"}
+			if tc.precision != nil {
+				rule.Props = map[string]interface{}{"precision": tc.precision}
+			}
+			rules := []Rule{rule}
+			fields := GetFields(rules, SystemProvide, map[string]interface{}{"port": tc.value})
+			assert.Equal(t, []Field{{
+				IsShort: true,
+				Tag:     "lark_md",
+				Content: "**目标端口:**\\n" + tc.want,
+			}}, fields)
+		})
+	}
+}
+
 func TestProcessSliceValueWithoutOptions(t *testing.T) {
 	// 测试无 options 的切片（如文件上传 manifest_file 数组）
 	rules := []Rule{

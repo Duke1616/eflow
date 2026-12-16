@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/Duke1616/eflow/internal/domain"
@@ -221,7 +222,20 @@ func (fp *FieldProcessor) processSingleValue(field string, value interface{}) st
 	if label := fp.getOptionLabel(field, value); label != "" {
 		return label
 	}
-	return fmt.Sprintf("%v", value)
+
+	display := fmt.Sprint(value)
+	rule := fp.ruleMap[field]
+	precision, err := convertToNumber(rule.Props["precision"])
+	if rule.Type == "inputNumber" && err == nil && precision == 0 {
+		// 流程变量会把表单数值转成定点字符串，卡片显示完整整数即可。
+		integer, fraction, hasFraction := strings.Cut(display, ".")
+		if hasFraction && fraction != "" && strings.Trim(fraction, "0") == "" {
+			if _, err := strconv.ParseInt(integer, 10, 64); err == nil {
+				return integer
+			}
+		}
+	}
+	return display
 }
 
 func (fp *FieldProcessor) getOptionLabel(field string, value interface{}) string {
