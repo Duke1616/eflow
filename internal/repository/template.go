@@ -42,9 +42,9 @@ type ITemplateCoreRepository interface {
 	// UpdateTemplate 覆盖更新当前模板相关的字段配置，返回受影响行数
 	UpdateTemplate(ctx context.Context, req domain.Template) (int64, error)
 	// ListTemplate 分页拉取工单模板列表，groupId 大于 0 时按分组过滤，keyword 非空时按名称或描述模糊搜索，按照时间逆序
-	ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64) ([]domain.Template, error)
+	ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64, catalogOnly ...bool) ([]domain.Template, error)
 	// Total 统计当前租户空间下模板总数，groupId 大于 0 时按分组过滤，keyword 非空时按名称或描述模糊搜索
-	Total(ctx context.Context, groupId int64, keyword string) (int64, error)
+	Total(ctx context.Context, groupId int64, keyword string, catalogOnly ...bool) (int64, error)
 	// FindByTemplateIds 根据一批指定的主键 ID 列表批量拉取模板详情集合
 	FindByTemplateIds(ctx context.Context, ids []int64) ([]domain.Template, error)
 	// GetByWorkflowId 获取某个特定工作流流程关联的所有工单模板
@@ -69,7 +69,7 @@ type ITemplateGroupRepository interface {
 	TotalGroup(ctx context.Context) (int64, error)
 
 	// ListGroupSummaries 获取模板分组摘要及每组模板数量
-	ListGroupSummaries(ctx context.Context) ([]domain.TemplateGroupSummary, error)
+	ListGroupSummaries(ctx context.Context, catalogOnly ...bool) ([]domain.TemplateGroupSummary, error)
 }
 
 // ITemplateFavoriteRepository 模板收藏防腐仓储子接口
@@ -159,8 +159,8 @@ func (repo *templateRepository) UpdateTemplate(ctx context.Context, req domain.T
 	return repo.dao.UpdateTemplate(ctx, repo.toEntity(req))
 }
 
-func (repo *templateRepository) ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64) ([]domain.Template, error) {
-	ts, err := repo.dao.ListTemplate(ctx, groupId, keyword, offset, limit)
+func (repo *templateRepository) ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64, catalogOnly ...bool) ([]domain.Template, error) {
+	ts, err := repo.dao.ListTemplate(ctx, groupId, keyword, offset, limit, catalogOnly...)
 	if err != nil {
 		return nil, err
 	}
@@ -169,8 +169,8 @@ func (repo *templateRepository) ListTemplate(ctx context.Context, groupId int64,
 	}), nil
 }
 
-func (repo *templateRepository) Total(ctx context.Context, groupId int64, keyword string) (int64, error) {
-	return repo.dao.Count(ctx, groupId, keyword)
+func (repo *templateRepository) Total(ctx context.Context, groupId int64, keyword string, catalogOnly ...bool) (int64, error) {
+	return repo.dao.Count(ctx, groupId, keyword, catalogOnly...)
 }
 
 func (repo *templateRepository) FindByTemplateIds(ctx context.Context, ids []int64) ([]domain.Template, error) {
@@ -237,12 +237,12 @@ func (repo *templateRepository) TotalGroup(ctx context.Context) (int64, error) {
 	return repo.dao.CountGroup(ctx) // 使用解耦拆分后的 Group 专用 Count
 }
 
-func (repo *templateRepository) ListGroupSummaries(ctx context.Context) ([]domain.TemplateGroupSummary, error) {
+func (repo *templateRepository) ListGroupSummaries(ctx context.Context, catalogOnly ...bool) ([]domain.TemplateGroupSummary, error) {
 	groups, err := repo.dao.ListAllGroup(ctx)
 	if err != nil {
 		return nil, err
 	}
-	counts, err := repo.dao.CountTemplateByGroup(ctx)
+	counts, err := repo.dao.CountTemplateByGroup(ctx, catalogOnly...)
 	if err != nil {
 		return nil, err
 	}
@@ -276,6 +276,7 @@ func (repo *templateRepository) toEntity(req domain.Template) dao.Template {
 		WorkflowId:         req.WorkflowId,
 		GroupId:            req.GroupId,
 		Icon:               req.Icon,
+		ManualSubmitMode:   string(req.ManualSubmitMode),
 		CreateType:         req.CreateType.ToUint8(),
 		UniqueHash:         req.UniqueHash,
 		ExternalTemplateId: req.ExternalTemplateId,
@@ -299,6 +300,7 @@ func (repo *templateRepository) toDomain(req dao.Template) domain.Template {
 		WorkflowId:         req.WorkflowId,
 		GroupId:            req.GroupId,
 		Icon:               req.Icon,
+		ManualSubmitMode:   domain.ManualSubmitMode(req.ManualSubmitMode),
 		CreateType:         domain.CreateType(req.CreateType),
 		UniqueHash:         req.UniqueHash,
 		ExternalTemplateId: req.ExternalTemplateId,

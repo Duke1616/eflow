@@ -194,6 +194,10 @@ func (s *ticketService) CreateTicket(ctx context.Context, req domain.Ticket) err
 		return errs.NotFound("TEMPLATE_NOT_FOUND", "指定的工单模板不存在或已下线").WithCause(err)
 	}
 
+	if !dTm.ManualSubmitMode.AllowsManualSubmit() {
+		return errs.Forbidden("TEMPLATE_MANUAL_SUBMIT_DISABLED", "该模板由系统发起，无法人工新建工单")
+	}
+
 	// 2. 持久化工单主表记录
 	ticketId, err := s.repo.CreateTicket(ctx, req)
 	if err != nil {

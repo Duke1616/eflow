@@ -85,6 +85,7 @@ type Template struct {
 	WorkflowId         int64                                     `gorm:"column:workflow_id;type:bigint;not null;index;comment:'绑定的工作流流程ID'"`
 	GroupId            int64                                     `gorm:"column:group_id;type:bigint;not null;index;comment:'归属的模板分组ID'"`
 	Icon               string                                    `gorm:"column:icon;type:varchar(256);comment:'工单模板图标'"`
+	ManualSubmitMode   string                                    `gorm:"column:manual_submit_mode;type:varchar(32);not null;default:catalog;comment:'人工提单模式 catalog=允许人工新建并在服务目录展示 disabled=禁止人工新建'"`
 	CreateType         uint8                                     `gorm:"column:create_type;type:tinyint unsigned;not null;comment:'工单创建方式 1:直接创建 2:审批流触发'"`
 	Rules              sqlx.JsonField[[]Rule]                    `gorm:"column:rules;type:json;comment:'表单校验与规则控制链json'"`
 	Options            sqlx.JsonField[TemplateOptions]           `gorm:"column:options;type:json;comment:'工单扩展选项配置json'"`
@@ -121,9 +122,9 @@ type ITemplateCoreDAO interface {
 	// UpdateTemplate 覆盖更新物理层中的模板基本字段配置，返回受影响行数
 	UpdateTemplate(ctx context.Context, t Template) (int64, error)
 	// ListTemplate 根据分页大小及偏移量获取工单模板列表，groupId 大于 0 时按分组过滤，keyword 非空时按名称或描述模糊搜索（按创建时间逆序）
-	ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64) ([]Template, error)
+	ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64, catalogOnly ...bool) ([]Template, error)
 	// Count 统计当前租户空间下物理模板的总记录数，groupId 大于 0 时按分组过滤，keyword 非空时按名称或描述模糊搜索
-	Count(ctx context.Context, groupId int64, keyword string) (int64, error)
+	Count(ctx context.Context, groupId int64, keyword string, catalogOnly ...bool) (int64, error)
 	// FindByTemplateIds 根据一批指定的主键 ID 批量检索对应的模板记录列表
 	FindByTemplateIds(ctx context.Context, ids []int64) ([]Template, error)
 	// GetByWorkflowId 检索与指定的工作流流程定义 ID 绑定的所有工单模板列表
@@ -145,7 +146,7 @@ type ITemplateGroupDAO interface {
 	// CountGroup 统计系统当前可用的模板分类分组总条数
 	CountGroup(ctx context.Context) (int64, error)
 	// CountTemplateByGroup 统计当前租户空间下每个分组的模板数量
-	CountTemplateByGroup(ctx context.Context) ([]TemplateGroupCount, error)
+	CountTemplateByGroup(ctx context.Context, catalogOnly ...bool) ([]TemplateGroupCount, error)
 }
 
 // ITemplateFavoriteDAO 模板收藏物理数据访问接口
@@ -253,6 +254,10 @@ func (g *gormTemplateDAO) UpdateTemplate(ctx context.Context, t Template) (int64
 		"schedule_overrides": t.ScheduleOverrides,
 		"utime":              time.Now().UnixMilli(),
 	}
+	// 省略模式时保留原配置，兼容旧版编辑请求和模板同步。
+	if t.ManualSubmitMode != "" {
+		updates["manual_submit_mode"] = t.ManualSubmitMode
+	}
 	// NOTE: 寻址键只在显式携带时落库。调用方（含企微模板同步）普遍以零值构造实体后整体覆盖更新，
 	// 若无条件写入会把已发布的 key 静默清空，导致外部集成寻址失败。
 	if t.Key != nil {
@@ -262,15 +267,16 @@ func (g *gormTemplateDAO) UpdateTemplate(ctx context.Context, t Template) (int64
 	return result.RowsAffected, result.Error
 }
 
-func (g *gormTemplateDAO) ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64) ([]Template, error) {
+func (g *gormTemplateDAO) ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64, catalogOnly ...bool) ([]Template, error) {
 	var ts []Template
-	query := g.db.WithContext(ctx).Select("id", "key", "name", "workflow_id", "group_id", "icon", "create_type", "desc")
+	query := g.db.WithContext(ctx).Select("id", "key", "name", "workflow_id", "group_id", "icon", "create_type", "desc", "manual_submit_mode")
+	query = scopeTemplateCatalog(query, catalogOnly)
 	if groupId > 0 {
 		query = query.Where("group_id = ?", groupId)
 	}
 	if keyword != "" {
 		likePattern := "%" + keyword + "%"
-		query = query.Where("name LIKE ? OR `desc` LIKE ?", likePattern, likePattern)
+		query = query.Where("(name LIKE ? OR `desc` LIKE ?)", likePattern, likePattern)
 	}
 	err := query.Order("ctime desc").
 		Limit(int(limit)).
@@ -279,15 +285,15 @@ func (g *gormTemplateDAO) ListTemplate(ctx context.Context, groupId int64, keywo
 	return ts, err
 }
 
-func (g *gormTemplateDAO) Count(ctx context.Context, groupId int64, keyword string) (int64, error) {
+func (g *gormTemplateDAO) Count(ctx context.Context, groupId int64, keyword string, catalogOnly ...bool) (int64, error) {
 	var total int64
-	query := g.db.WithContext(ctx).Model(&Template{})
+	query := scopeTemplateCatalog(g.db.WithContext(ctx).Model(&Template{}), catalogOnly)
 	if groupId > 0 {
 		query = query.Where("group_id = ?", groupId)
 	}
 	if keyword != "" {
 		likePattern := "%" + keyword + "%"
-		query = query.Where("name LIKE ? OR `desc` LIKE ?", likePattern, likePattern)
+		query = query.Where("(name LIKE ? OR `desc` LIKE ?)", likePattern, likePattern)
 	}
 	err := query.Count(&total).Error
 	return total, err
@@ -373,10 +379,16 @@ func (g *gormTemplateDAO) CountGroup(ctx context.Context) (int64, error) {
 	return total, err
 }
 
-func (g *gormTemplateDAO) CountTemplateByGroup(ctx context.Context) ([]TemplateGroupCount, error) {
+func scopeTemplateCatalog(query *gorm.DB, catalogOnly []bool) *gorm.DB {
+	if len(catalogOnly) > 0 && catalogOnly[0] {
+		return query.Where("manual_submit_mode = ?", "catalog")
+	}
+	return query
+}
+
+func (g *gormTemplateDAO) CountTemplateByGroup(ctx context.Context, catalogOnly ...bool) ([]TemplateGroupCount, error) {
 	var counts []TemplateGroupCount
-	err := g.db.WithContext(ctx).
-		Model(&Template{}).
+	err := scopeTemplateCatalog(g.db.WithContext(ctx).Model(&Template{}), catalogOnly).
 		Select("group_id, COUNT(*) AS total").
 		Group("group_id").
 		Scan(&counts).Error

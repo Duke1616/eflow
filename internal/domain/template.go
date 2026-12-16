@@ -22,6 +22,18 @@ const (
 	WechatCreate CreateType = 2
 )
 
+// ManualSubmitMode 控制 EFlow 的人工新建入口。
+type ManualSubmitMode string
+
+const (
+	MANUAL_SUBMIT_CATALOG  ManualSubmitMode = "catalog"
+	MANUAL_SUBMIT_DISABLED ManualSubmitMode = "disabled"
+)
+
+func (m ManualSubmitMode) AllowsManualSubmit() bool {
+	return m == "" || m == MANUAL_SUBMIT_CATALOG
+}
+
 // Rule 单个工单控件的动态校验规则
 type Rule map[string]interface{}
 
@@ -58,12 +70,13 @@ func ValidateTemplateKey(key string) error {
 
 // Template 工单页面表单渲染与控件模板领域模型
 type Template struct {
-	Id                 int64                     // 模板主键 ID
-	Key                string                    // 租户内唯一的业务寻址键，供外部系统集成以稳定标识替代自增 ID
-	Name               string                    // 模板名称
-	WorkflowId         int64                     // 关联的工作流流程定义 ID
-	GroupId            int64                     // 关联的分组 ID
-	Icon               string                    // 模板图标 (SVG 或是 URL)
+	Id                 int64  // 模板主键 ID
+	Key                string // 租户内唯一的业务寻址键，供外部系统集成以稳定标识替代自增 ID
+	Name               string // 模板名称
+	WorkflowId         int64  // 关联的工作流流程定义 ID
+	GroupId            int64  // 关联的分组 ID
+	Icon               string // 模板图标 (SVG 或是 URL)
+	ManualSubmitMode   ManualSubmitMode
 	CreateType         CreateType                // 模板创建来源
 	UniqueHash         string                    // 用以排重的唯一性哈希
 	ExternalTemplateId string                    // 外部关联模板 ID (如企微 OA 模板 ID)

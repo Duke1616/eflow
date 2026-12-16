@@ -393,18 +393,23 @@ func (c *MockITemplateCoreRepositoryGetByWorkflowIdCall) DoAndReturn(f func(cont
 }
 
 // ListTemplate mocks base method.
-func (m *MockITemplateCoreRepository) ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64) ([]domain.Template, error) {
+func (m *MockITemplateCoreRepository) ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64, catalogOnly ...bool) ([]domain.Template, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListTemplate", ctx, groupId, keyword, offset, limit)
+	varargs := []any{ctx, groupId, keyword, offset, limit}
+	for _, a := range catalogOnly {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "ListTemplate", varargs...)
 	ret0, _ := ret[0].([]domain.Template)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListTemplate indicates an expected call of ListTemplate.
-func (mr *MockITemplateCoreRepositoryMockRecorder) ListTemplate(ctx, groupId, keyword, offset, limit any) *MockITemplateCoreRepositoryListTemplateCall {
+func (mr *MockITemplateCoreRepositoryMockRecorder) ListTemplate(ctx, groupId, keyword, offset, limit any, catalogOnly ...any) *MockITemplateCoreRepositoryListTemplateCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTemplate", reflect.TypeOf((*MockITemplateCoreRepository)(nil).ListTemplate), ctx, groupId, keyword, offset, limit)
+	varargs := append([]any{ctx, groupId, keyword, offset, limit}, catalogOnly...)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTemplate", reflect.TypeOf((*MockITemplateCoreRepository)(nil).ListTemplate), varargs...)
 	return &MockITemplateCoreRepositoryListTemplateCall{Call: call}
 }
 
@@ -420,30 +425,35 @@ func (c *MockITemplateCoreRepositoryListTemplateCall) Return(arg0 []domain.Templ
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockITemplateCoreRepositoryListTemplateCall) Do(f func(context.Context, int64, string, int64, int64) ([]domain.Template, error)) *MockITemplateCoreRepositoryListTemplateCall {
+func (c *MockITemplateCoreRepositoryListTemplateCall) Do(f func(context.Context, int64, string, int64, int64, ...bool) ([]domain.Template, error)) *MockITemplateCoreRepositoryListTemplateCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockITemplateCoreRepositoryListTemplateCall) DoAndReturn(f func(context.Context, int64, string, int64, int64) ([]domain.Template, error)) *MockITemplateCoreRepositoryListTemplateCall {
+func (c *MockITemplateCoreRepositoryListTemplateCall) DoAndReturn(f func(context.Context, int64, string, int64, int64, ...bool) ([]domain.Template, error)) *MockITemplateCoreRepositoryListTemplateCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // Total mocks base method.
-func (m *MockITemplateCoreRepository) Total(ctx context.Context, groupId int64, keyword string) (int64, error) {
+func (m *MockITemplateCoreRepository) Total(ctx context.Context, groupId int64, keyword string, catalogOnly ...bool) (int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Total", ctx, groupId, keyword)
+	varargs := []any{ctx, groupId, keyword}
+	for _, a := range catalogOnly {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Total", varargs...)
 	ret0, _ := ret[0].(int64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Total indicates an expected call of Total.
-func (mr *MockITemplateCoreRepositoryMockRecorder) Total(ctx, groupId, keyword any) *MockITemplateCoreRepositoryTotalCall {
+func (mr *MockITemplateCoreRepositoryMockRecorder) Total(ctx, groupId, keyword any, catalogOnly ...any) *MockITemplateCoreRepositoryTotalCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Total", reflect.TypeOf((*MockITemplateCoreRepository)(nil).Total), ctx, groupId, keyword)
+	varargs := append([]any{ctx, groupId, keyword}, catalogOnly...)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Total", reflect.TypeOf((*MockITemplateCoreRepository)(nil).Total), varargs...)
 	return &MockITemplateCoreRepositoryTotalCall{Call: call}
 }
 
@@ -459,13 +469,13 @@ func (c *MockITemplateCoreRepositoryTotalCall) Return(arg0 int64, arg1 error) *M
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockITemplateCoreRepositoryTotalCall) Do(f func(context.Context, int64, string) (int64, error)) *MockITemplateCoreRepositoryTotalCall {
+func (c *MockITemplateCoreRepositoryTotalCall) Do(f func(context.Context, int64, string, ...bool) (int64, error)) *MockITemplateCoreRepositoryTotalCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockITemplateCoreRepositoryTotalCall) DoAndReturn(f func(context.Context, int64, string) (int64, error)) *MockITemplateCoreRepositoryTotalCall {
+func (c *MockITemplateCoreRepositoryTotalCall) DoAndReturn(f func(context.Context, int64, string, ...bool) (int64, error)) *MockITemplateCoreRepositoryTotalCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -651,18 +661,23 @@ func (c *MockITemplateGroupRepositoryListGroupCall) DoAndReturn(f func(context.C
 }
 
 // ListGroupSummaries mocks base method.
-func (m *MockITemplateGroupRepository) ListGroupSummaries(ctx context.Context) ([]domain.TemplateGroupSummary, error) {
+func (m *MockITemplateGroupRepository) ListGroupSummaries(ctx context.Context, catalogOnly ...bool) ([]domain.TemplateGroupSummary, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListGroupSummaries", ctx)
+	varargs := []any{ctx}
+	for _, a := range catalogOnly {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "ListGroupSummaries", varargs...)
 	ret0, _ := ret[0].([]domain.TemplateGroupSummary)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListGroupSummaries indicates an expected call of ListGroupSummaries.
-func (mr *MockITemplateGroupRepositoryMockRecorder) ListGroupSummaries(ctx any) *MockITemplateGroupRepositoryListGroupSummariesCall {
+func (mr *MockITemplateGroupRepositoryMockRecorder) ListGroupSummaries(ctx any, catalogOnly ...any) *MockITemplateGroupRepositoryListGroupSummariesCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListGroupSummaries", reflect.TypeOf((*MockITemplateGroupRepository)(nil).ListGroupSummaries), ctx)
+	varargs := append([]any{ctx}, catalogOnly...)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListGroupSummaries", reflect.TypeOf((*MockITemplateGroupRepository)(nil).ListGroupSummaries), varargs...)
 	return &MockITemplateGroupRepositoryListGroupSummariesCall{Call: call}
 }
 
@@ -678,13 +693,13 @@ func (c *MockITemplateGroupRepositoryListGroupSummariesCall) Return(arg0 []domai
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockITemplateGroupRepositoryListGroupSummariesCall) Do(f func(context.Context) ([]domain.TemplateGroupSummary, error)) *MockITemplateGroupRepositoryListGroupSummariesCall {
+func (c *MockITemplateGroupRepositoryListGroupSummariesCall) Do(f func(context.Context, ...bool) ([]domain.TemplateGroupSummary, error)) *MockITemplateGroupRepositoryListGroupSummariesCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockITemplateGroupRepositoryListGroupSummariesCall) DoAndReturn(f func(context.Context) ([]domain.TemplateGroupSummary, error)) *MockITemplateGroupRepositoryListGroupSummariesCall {
+func (c *MockITemplateGroupRepositoryListGroupSummariesCall) DoAndReturn(f func(context.Context, ...bool) ([]domain.TemplateGroupSummary, error)) *MockITemplateGroupRepositoryListGroupSummariesCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -1401,18 +1416,23 @@ func (c *MockITemplateRepositoryListGroupCall) DoAndReturn(f func(context.Contex
 }
 
 // ListGroupSummaries mocks base method.
-func (m *MockITemplateRepository) ListGroupSummaries(ctx context.Context) ([]domain.TemplateGroupSummary, error) {
+func (m *MockITemplateRepository) ListGroupSummaries(ctx context.Context, catalogOnly ...bool) ([]domain.TemplateGroupSummary, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListGroupSummaries", ctx)
+	varargs := []any{ctx}
+	for _, a := range catalogOnly {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "ListGroupSummaries", varargs...)
 	ret0, _ := ret[0].([]domain.TemplateGroupSummary)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListGroupSummaries indicates an expected call of ListGroupSummaries.
-func (mr *MockITemplateRepositoryMockRecorder) ListGroupSummaries(ctx any) *MockITemplateRepositoryListGroupSummariesCall {
+func (mr *MockITemplateRepositoryMockRecorder) ListGroupSummaries(ctx any, catalogOnly ...any) *MockITemplateRepositoryListGroupSummariesCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListGroupSummaries", reflect.TypeOf((*MockITemplateRepository)(nil).ListGroupSummaries), ctx)
+	varargs := append([]any{ctx}, catalogOnly...)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListGroupSummaries", reflect.TypeOf((*MockITemplateRepository)(nil).ListGroupSummaries), varargs...)
 	return &MockITemplateRepositoryListGroupSummariesCall{Call: call}
 }
 
@@ -1428,30 +1448,35 @@ func (c *MockITemplateRepositoryListGroupSummariesCall) Return(arg0 []domain.Tem
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockITemplateRepositoryListGroupSummariesCall) Do(f func(context.Context) ([]domain.TemplateGroupSummary, error)) *MockITemplateRepositoryListGroupSummariesCall {
+func (c *MockITemplateRepositoryListGroupSummariesCall) Do(f func(context.Context, ...bool) ([]domain.TemplateGroupSummary, error)) *MockITemplateRepositoryListGroupSummariesCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockITemplateRepositoryListGroupSummariesCall) DoAndReturn(f func(context.Context) ([]domain.TemplateGroupSummary, error)) *MockITemplateRepositoryListGroupSummariesCall {
+func (c *MockITemplateRepositoryListGroupSummariesCall) DoAndReturn(f func(context.Context, ...bool) ([]domain.TemplateGroupSummary, error)) *MockITemplateRepositoryListGroupSummariesCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
 
 // ListTemplate mocks base method.
-func (m *MockITemplateRepository) ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64) ([]domain.Template, error) {
+func (m *MockITemplateRepository) ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64, catalogOnly ...bool) ([]domain.Template, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListTemplate", ctx, groupId, keyword, offset, limit)
+	varargs := []any{ctx, groupId, keyword, offset, limit}
+	for _, a := range catalogOnly {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "ListTemplate", varargs...)
 	ret0, _ := ret[0].([]domain.Template)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListTemplate indicates an expected call of ListTemplate.
-func (mr *MockITemplateRepositoryMockRecorder) ListTemplate(ctx, groupId, keyword, offset, limit any) *MockITemplateRepositoryListTemplateCall {
+func (mr *MockITemplateRepositoryMockRecorder) ListTemplate(ctx, groupId, keyword, offset, limit any, catalogOnly ...any) *MockITemplateRepositoryListTemplateCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTemplate", reflect.TypeOf((*MockITemplateRepository)(nil).ListTemplate), ctx, groupId, keyword, offset, limit)
+	varargs := append([]any{ctx, groupId, keyword, offset, limit}, catalogOnly...)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTemplate", reflect.TypeOf((*MockITemplateRepository)(nil).ListTemplate), varargs...)
 	return &MockITemplateRepositoryListTemplateCall{Call: call}
 }
 
@@ -1467,13 +1492,13 @@ func (c *MockITemplateRepositoryListTemplateCall) Return(arg0 []domain.Template,
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockITemplateRepositoryListTemplateCall) Do(f func(context.Context, int64, string, int64, int64) ([]domain.Template, error)) *MockITemplateRepositoryListTemplateCall {
+func (c *MockITemplateRepositoryListTemplateCall) Do(f func(context.Context, int64, string, int64, int64, ...bool) ([]domain.Template, error)) *MockITemplateRepositoryListTemplateCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockITemplateRepositoryListTemplateCall) DoAndReturn(f func(context.Context, int64, string, int64, int64) ([]domain.Template, error)) *MockITemplateRepositoryListTemplateCall {
+func (c *MockITemplateRepositoryListTemplateCall) DoAndReturn(f func(context.Context, int64, string, int64, int64, ...bool) ([]domain.Template, error)) *MockITemplateRepositoryListTemplateCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -1518,18 +1543,23 @@ func (c *MockITemplateRepositoryToggleFavoriteCall) DoAndReturn(f func(context.C
 }
 
 // Total mocks base method.
-func (m *MockITemplateRepository) Total(ctx context.Context, groupId int64, keyword string) (int64, error) {
+func (m *MockITemplateRepository) Total(ctx context.Context, groupId int64, keyword string, catalogOnly ...bool) (int64, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Total", ctx, groupId, keyword)
+	varargs := []any{ctx, groupId, keyword}
+	for _, a := range catalogOnly {
+		varargs = append(varargs, a)
+	}
+	ret := m.ctrl.Call(m, "Total", varargs...)
 	ret0, _ := ret[0].(int64)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // Total indicates an expected call of Total.
-func (mr *MockITemplateRepositoryMockRecorder) Total(ctx, groupId, keyword any) *MockITemplateRepositoryTotalCall {
+func (mr *MockITemplateRepositoryMockRecorder) Total(ctx, groupId, keyword any, catalogOnly ...any) *MockITemplateRepositoryTotalCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Total", reflect.TypeOf((*MockITemplateRepository)(nil).Total), ctx, groupId, keyword)
+	varargs := append([]any{ctx, groupId, keyword}, catalogOnly...)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Total", reflect.TypeOf((*MockITemplateRepository)(nil).Total), varargs...)
 	return &MockITemplateRepositoryTotalCall{Call: call}
 }
 
@@ -1545,13 +1575,13 @@ func (c *MockITemplateRepositoryTotalCall) Return(arg0 int64, arg1 error) *MockI
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockITemplateRepositoryTotalCall) Do(f func(context.Context, int64, string) (int64, error)) *MockITemplateRepositoryTotalCall {
+func (c *MockITemplateRepositoryTotalCall) Do(f func(context.Context, int64, string, ...bool) (int64, error)) *MockITemplateRepositoryTotalCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockITemplateRepositoryTotalCall) DoAndReturn(f func(context.Context, int64, string) (int64, error)) *MockITemplateRepositoryTotalCall {
+func (c *MockITemplateRepositoryTotalCall) DoAndReturn(f func(context.Context, int64, string, ...bool) (int64, error)) *MockITemplateRepositoryTotalCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

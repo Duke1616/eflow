@@ -9,10 +9,12 @@ import (
 	userv1 "github.com/Duke1616/eflow/api/proto/gen/eiam/user/v1"
 	usermocks "github.com/Duke1616/eflow/api/proto/gen/eiam/user/v1/mocks"
 	"github.com/Duke1616/eflow/internal/domain"
+	"github.com/Duke1616/eflow/internal/errs"
 	"github.com/Duke1616/eflow/internal/pkg/flowdsl"
 	"github.com/Duke1616/eflow/internal/repository"
 	repomocks "github.com/Duke1616/eflow/internal/repository/mocks"
 	enginemocks "github.com/Duke1616/eflow/internal/service/engine/mocks"
+	templateSvc "github.com/Duke1616/eflow/internal/service/template"
 	workflowSvc "github.com/Duke1616/eflow/internal/service/workflow"
 	workflowmocks "github.com/Duke1616/eflow/internal/service/workflow/mocks"
 	"github.com/stretchr/testify/assert"
@@ -1160,4 +1162,38 @@ func TestCreateBizTicketResolvesCreateByFromWorkflowPolicy(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, isNew)
 	assert.Equal(t, "luankz", got.CreateBy)
+}
+
+func TestCreateTicketManualSubmitMode(t *testing.T) {
+	testCases := []struct {
+		name      string
+		mode      domain.ManualSubmitMode
+		forbidden bool
+	}{
+		{name: "旧模板允许人工提交"},
+		{name: "目录模板允许人工提交", mode: domain.MANUAL_SUBMIT_CATALOG},
+		{name: "停用模板在写库前拦截", mode: domain.MANUAL_SUBMIT_DISABLED, forbidden: true},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			templates := repomocks.NewMockITemplateRepository(ctrl)
+			tickets := repomocks.NewMockTicketRepository(ctrl)
+			svc := &ticketService{repo: tickets, templateSvc: templateSvc.NewTemplateService(templates, nil)}
+			req := domain.Ticket{TemplateId: 1, WorkflowId: 2, CreateBy: "alice", Provide: domain.SYSTEM}
+			templates.EXPECT().DetailTemplate(gomock.Any(), req.TemplateId).Return(domain.Template{ManualSubmitMode: tc.mode}, nil)
+			writeErr := errors.New("测试在写库处结束")
+			if !tc.forbidden {
+				tickets.EXPECT().CreateTicket(gomock.Any(), req).Return(int64(0), writeErr)
+			}
+			err := svc.CreateTicket(context.Background(), req)
+			if tc.forbidden {
+				bizErr, ok := errors.AsType[*errs.Error](err)
+				require.True(t, ok)
+				assert.Equal(t, "TEMPLATE_MANUAL_SUBMIT_DISABLED", bizErr.Reason)
+				return
+			}
+			require.ErrorIs(t, err, writeErr)
+		})
+	}
 }

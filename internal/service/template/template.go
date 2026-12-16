@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/samber/lo"
 
 	"github.com/Duke1616/eflow/internal/domain"
 	"github.com/Duke1616/eflow/internal/errs"
@@ -37,7 +38,7 @@ type ITemplateCoreService interface {
 	// DetailTemplateByExternalTemplateId 通过外部关联系统 ID (如飞书、企业微信的模板 UUID) 获取对应模板配置
 	DetailTemplateByExternalTemplateId(ctx context.Context, externalId string) (domain.Template, error)
 	// ListTemplate 分页获取所有可用工单模板列表，并返回包含所有模板的总记录数目
-	ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64) ([]domain.Template, int64, error)
+	ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64, catalogOnly ...bool) ([]domain.Template, int64, error)
 	// DeleteTemplate 删除指定的工单模板实体，返回被成功删除的记录条数
 	DeleteTemplate(ctx context.Context, id int64) (int64, error)
 	// UpdateTemplate 覆盖更新替换已有的工单模板属性（如规则、选项等）
@@ -61,7 +62,7 @@ type ITemplateGroupService interface {
 	ListGroup(ctx context.Context, offset, limit int64) ([]domain.TemplateGroup, int64, error)
 
 	// ListGroupSummaries 获取模板分组摘要及每组模板数量
-	ListGroupSummaries(ctx context.Context) ([]domain.TemplateGroupSummary, error)
+	ListGroupSummaries(ctx context.Context, catalogOnly ...bool) ([]domain.TemplateGroupSummary, error)
 }
 
 // ITemplateFavoriteService 模板收藏业务子接口
@@ -100,7 +101,13 @@ func (s *templateService) ToggleFavorite(ctx context.Context, userId int64, temp
 }
 
 func (s *templateService) ListFavoriteTemplates(ctx context.Context, userId int64) ([]domain.Template, error) {
-	return s.repo.ListFavoriteTemplates(ctx, userId)
+	templates, err := s.repo.ListFavoriteTemplates(ctx, userId)
+	if err != nil {
+		return nil, fmt.Errorf("查询收藏模板失败: %w", err)
+	}
+	return lo.Filter(templates, func(t domain.Template, _ int) bool {
+		return t.ManualSubmitMode.AllowsManualSubmit()
+	}), nil
 }
 
 func (s *templateService) GetByWorkflowId(ctx context.Context, workflowId int64) ([]domain.Template, error) {
@@ -127,7 +134,10 @@ func (s *templateService) FindOrCreateByWechat(ctx context.Context, req domain.W
 			// NOTE: 控制属性内容发生变更时，自动进行更新
 			t.WechatOAControls = OAInfo.TemplateContent
 			t.UniqueHash = hash.Hash(OAInfo.TemplateContent)
-			_, updateErr := s.repo.UpdateTemplate(ctx, t)
+			update := t
+			// 同步使用读取时的模板快照，模式由管理入口单独维护。
+			update.ManualSubmitMode = ""
+			_, updateErr := s.repo.UpdateTemplate(ctx, update)
 			if updateErr != nil {
 				return domain.Template{}, fmt.Errorf("更新企微 OA 模板失败: %w", updateErr)
 			}
@@ -152,6 +162,9 @@ func (s *templateService) FindOrCreateByWechat(ctx context.Context, req domain.W
 }
 
 func (s *templateService) CreateTemplate(ctx context.Context, req domain.Template) (int64, error) {
+	if !req.ManualSubmitMode.AllowsManualSubmit() && req.ManualSubmitMode != domain.MANUAL_SUBMIT_DISABLED {
+		return 0, errs.BadRequest("TEMPLATE_MANUAL_SUBMIT_MODE_INVALID", "人工提单模式仅支持 catalog 或 disabled")
+	}
 	if req.Key == "" {
 		return 0, errs.BadRequest("TEMPLATE_KEY_INVALID", "模板 key 不能为空")
 	}
@@ -166,6 +179,9 @@ func (s *templateService) CreateTemplate(ctx context.Context, req domain.Templat
 // 但已发布的 key 一旦被改名，所有以它寻址的外部集成都会静默失效（且失败点远在服务端之外），
 // 因此这条不变式必须在服务端硬性拦截。请求不带 key 时不触碰该列，兼容全部存量调用方。
 func (s *templateService) UpdateTemplate(ctx context.Context, t domain.Template) (int64, error) {
+	if !t.ManualSubmitMode.AllowsManualSubmit() && t.ManualSubmitMode != domain.MANUAL_SUBMIT_DISABLED {
+		return 0, errs.BadRequest("TEMPLATE_MANUAL_SUBMIT_MODE_INVALID", "人工提单模式仅支持 catalog 或 disabled")
+	}
 	if err := domain.ValidateTemplateKey(t.Key); err != nil {
 		return 0, errs.BadRequest("TEMPLATE_KEY_INVALID", err.Error()).WithCause(err)
 	}
@@ -250,7 +266,7 @@ func describeTemplateAddress(id int64, key string) string {
 	return fmt.Sprintf("ID=%d", id)
 }
 
-func (s *templateService) ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64) ([]domain.Template, int64, error) {
+func (s *templateService) ListTemplate(ctx context.Context, groupId int64, keyword string, offset, limit int64, catalogOnly ...bool) ([]domain.Template, int64, error) {
 	var (
 		eg    errgroup.Group
 		ts    []domain.Template
@@ -258,13 +274,13 @@ func (s *templateService) ListTemplate(ctx context.Context, groupId int64, keywo
 	)
 	eg.Go(func() error {
 		var err error
-		ts, err = s.repo.ListTemplate(ctx, groupId, keyword, offset, limit)
+		ts, err = s.repo.ListTemplate(ctx, groupId, keyword, offset, limit, catalogOnly...)
 		return err
 	})
 
 	eg.Go(func() error {
 		var err error
-		total, err = s.repo.Total(ctx, groupId, keyword)
+		total, err = s.repo.Total(ctx, groupId, keyword, catalogOnly...)
 		return err
 	})
 
@@ -316,6 +332,6 @@ func (s *templateService) ListGroup(ctx context.Context, offset, limit int64) ([
 	return gs, total, nil
 }
 
-func (s *templateService) ListGroupSummaries(ctx context.Context) ([]domain.TemplateGroupSummary, error) {
-	return s.repo.ListGroupSummaries(ctx)
+func (s *templateService) ListGroupSummaries(ctx context.Context, catalogOnly ...bool) ([]domain.TemplateGroupSummary, error) {
+	return s.repo.ListGroupSummaries(ctx, catalogOnly...)
 }

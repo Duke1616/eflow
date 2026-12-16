@@ -7,7 +7,8 @@ type ToggleFavoriteReq struct {
 
 // CreateTemplateReq 创建模板请求
 type CreateTemplateReq struct {
-	Name string `json:"name"`
+	ManualSubmitMode string `json:"manual_submit_mode"`
+	Name             string `json:"name"`
 	// Key 为租户内唯一的业务寻址键（必填），供外部系统集成以稳定标识替代跨环境不稳定的自增 ID；
 	// 创建后不可修改，格式见 domain.ValidateTemplateKey
 	Key               string                        `json:"key"`
@@ -41,6 +42,7 @@ type Page struct {
 
 // ListTemplateReq 分页获取模板列表请求
 type ListTemplateReq struct {
+	CatalogOnly bool `json:"catalog_only"`
 	Page
 	GroupId int64  `json:"group_id,omitempty"`
 	Keyword string `json:"keyword,omitempty"`
@@ -48,7 +50,8 @@ type ListTemplateReq struct {
 
 // FindByTemplateIds 批量模板 ID 请求
 type FindByTemplateIds struct {
-	Ids []int64 `json:"ids"`
+	CatalogOnly bool    `json:"catalog_only"`
+	Ids         []int64 `json:"ids"`
 }
 
 // DeleteTemplateReq 删除模板请求
@@ -61,6 +64,7 @@ type CreateType uint8
 
 // Template 模板通用响应模型 (规则为字符串)
 type Template struct {
+	ManualSubmitMode  string                        `json:"manual_submit_mode"`
 	Id                int64                         `json:"id"`
 	Key               string                        `json:"key"`
 	Name              string                        `json:"name"`
@@ -140,6 +144,7 @@ type RetrieveTemplateRules struct {
 
 // UpdateTemplateReq 模板更新请求
 type UpdateTemplateReq struct {
+	ManualSubmitMode  string                        `json:"manual_submit_mode"`
 	Id                int64                         `json:"id"`
 	GroupId           int64                         `json:"group_id"`
 	Icon              string                        `json:"icon"`

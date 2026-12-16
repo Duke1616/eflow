@@ -131,6 +131,12 @@ func (h *Handler) FindByTemplateIds(ctx *ginx.Context, req FindByTemplateIds) (g
 		return SystemErrorResult, err
 	}
 
+	if req.CatalogOnly {
+		ts = lo.Filter(ts, func(t domain.Template, _ int) bool {
+			return t.ManualSubmitMode.AllowsManualSubmit()
+		})
+	}
+
 	return ginx.Result{
 		Msg: "获取多个模板信息成功",
 		Data: RetrieveTemplates{
@@ -215,7 +221,7 @@ func (h *Handler) GetTemplatesByWorkflowId(ctx *ginx.Context, req GetTemplatesBy
 
 // ListTemplate 分页获取所有可用的工单模板
 func (h *Handler) ListTemplate(ctx *ginx.Context, req ListTemplateReq) (ginx.Result, error) {
-	ts, total, err := h.svc.ListTemplate(ctx.Context, req.GroupId, req.Keyword, req.Offset, req.Limit)
+	ts, total, err := h.svc.ListTemplate(ctx.Context, req.GroupId, req.Keyword, req.Offset, req.Limit, req.CatalogOnly)
 	if err != nil {
 		return SystemErrorResult, err
 	}
@@ -395,7 +401,8 @@ func (h *Handler) ListTemplateGroup(ctx *ginx.Context, req Page) (ginx.Result, e
 
 // ListTemplateGroupSummary 查询模板分组摘要及每组模板数量
 func (h *Handler) ListTemplateGroupSummary(ctx *ginx.Context) (ginx.Result, error) {
-	summaries, err := h.svc.ListGroupSummaries(ctx.Context)
+	catalogOnly, _ := ctx.Query("catalog_only").String()
+	summaries, err := h.svc.ListGroupSummaries(ctx.Context, catalogOnly == "true")
 	if err != nil {
 		return SystemErrorResult, err
 	}
@@ -487,6 +494,7 @@ func (h *Handler) toDomain(req CreateTemplateReq) (domain.Template, error) {
 	return domain.Template{
 		Name:              req.Name,
 		Key:               req.Key,
+		ManualSubmitMode:  domain.ManualSubmitMode(req.ManualSubmitMode),
 		WorkflowId:        req.WorkflowId,
 		GroupId:           req.GroupId,
 		Icon:              req.Icon,
@@ -502,6 +510,7 @@ func (h *Handler) toTemplateVo(req domain.Template) Template {
 	rules, _ := json.Marshal(req.Rules)
 	options, _ := json.Marshal(req.Options)
 	return Template{
+		ManualSubmitMode:  string(req.ManualSubmitMode),
 		Id:                req.Id,
 		Key:               req.Key,
 		Name:              req.Name,
@@ -574,6 +583,7 @@ func (h *Handler) toUpdateDomain(req UpdateTemplateReq) (domain.Template, error)
 		Id:                req.Id,
 		Name:              req.Name,
 		Key:               req.Key,
+		ManualSubmitMode:  domain.ManualSubmitMode(req.ManualSubmitMode),
 		Desc:              req.Desc,
 		Icon:              req.Icon,
 		GroupId:           req.GroupId,
