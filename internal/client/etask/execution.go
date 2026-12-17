@@ -27,6 +27,51 @@ type ExecutionReader interface {
 	Find(ctx context.Context, executionID int64) (Execution, error)
 	// Logs 分页读取指定 execution 的日志。
 	Logs(ctx context.Context, executionID, minID int64, limit int) ([]ExecutionLog, int64, error)
+	Input(ctx context.Context, executionID int64, requestID string) (*InputSnapshot, error)
+}
+
+type InputRow struct {
+	Key            string `json:"key"`
+	Group          string `json:"group,omitempty"`
+	Value          string `json:"value,omitempty"`
+	Secret         bool   `json:"secret,omitempty"`
+	Source         string `json:"source,omitempty"`
+	Overridden     bool   `json:"overridden,omitempty"`
+	PreviousSource string `json:"previous_source,omitempty"`
+}
+
+type InputSnapshot struct {
+	Parameters []InputRow `json:"parameters"`
+	Variables  []InputRow `json:"variables"`
+}
+
+func (r *executionReader) Input(ctx context.Context, executionID int64, requestID string) (*InputSnapshot, error) {
+	response, err := r.client.GetTaskExecution(ctx, &executorv1.GetTaskExecutionRequest{
+		ExecutionId: executionID, RequestId: requestID,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("读取 ETask 执行输入失败: %w", err)
+	}
+	input := response.GetInputSnapshot()
+	if input == nil {
+		return nil, nil
+	}
+	return &InputSnapshot{Parameters: toInputRows(input.GetParameters()), Variables: toInputRows(input.GetVariables())}, nil
+}
+
+func toInputRows(rows []*executorv1.ExecutionInputRow) []InputRow {
+	result := make([]InputRow, 0, len(rows))
+	for _, row := range rows {
+		entry := InputRow{
+			Key: row.GetKey(), Group: row.GetGroup(), Secret: row.GetSecret(),
+			Source: row.GetSource(), Overridden: row.GetOverridden(), PreviousSource: row.GetPreviousSource(),
+		}
+		if !entry.Secret {
+			entry.Value = row.GetValue()
+		}
+		result = append(result, entry)
+	}
+	return result
 }
 
 func (r *executionReader) Find(ctx context.Context, executionID int64) (Execution, error) {

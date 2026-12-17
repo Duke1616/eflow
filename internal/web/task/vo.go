@@ -1,6 +1,9 @@
 package task
 
-import "github.com/Duke1616/eflow/internal/domain"
+import (
+	etaskclient "github.com/Duke1616/eflow/internal/client/etask"
+	"github.com/Duke1616/eflow/internal/domain"
+)
 
 type Page struct {
 	Offset int64 `json:"offset"`
@@ -25,6 +28,11 @@ type TerminateReq struct {
 
 type ListAttemptsReq struct {
 	TaskID int64 `json:"task_id"`
+}
+
+type AttemptInputReq struct {
+	TaskID    int64 `json:"task_id"`
+	AttemptID int64 `json:"attempt_id"`
 }
 
 type LogsReq struct {
@@ -87,6 +95,10 @@ type RetrieveTasks struct {
 
 type ListAttemptsResp struct {
 	Attempts []Attempt `json:"attempts"`
+}
+
+type AttemptInputResp struct {
+	Input *etaskclient.InputSnapshot `json:"input,omitempty"`
 }
 
 type LogsResp struct {

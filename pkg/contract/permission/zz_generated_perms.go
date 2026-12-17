@@ -64,19 +64,21 @@ var Manager = struct {
 
 // Task 工单中心/自动化任务
 var Task = struct {
-	Module       string
-	Logs         string // 执行尝试日志 [租户级 · 静默]
-	Retry        string // 重试自动化任务 [租户级]
-	Terminate    string // 强制终止自动化任务 [租户级]
-	View         string // 自动化任务列表 [租户级]
-	ViewAttempts string // 执行尝试列表 [租户级]
+	Module         string
+	ExecutionInput string // 执行输入快照 [租户级]
+	Logs           string // 执行尝试日志 [租户级 · 静默]
+	Retry          string // 重试自动化任务 [租户级]
+	Terminate      string // 强制终止自动化任务 [租户级]
+	View           string // 自动化任务列表 [租户级]
+	ViewAttempts   string // 执行尝试列表 [租户级]
 }{
-	Module:       "ticket:task",
-	Logs:         "ticket:task:logs",
-	Retry:        "ticket:task:retry",
-	Terminate:    "ticket:task:terminate",
-	View:         "ticket:task:view",
-	ViewAttempts: "ticket:task:view_attempts",
+	Module:         "ticket:task",
+	ExecutionInput: "ticket:task:execution_input",
+	Logs:           "ticket:task:logs",
+	Retry:          "ticket:task:retry",
+	Terminate:      "ticket:task:terminate",
+	View:           "ticket:task:view",
+	ViewAttempts:   "ticket:task:view_attempts",
 }
 
 // Template 工单模板

@@ -60,6 +60,8 @@ type Service interface {
 	FindTaskByTicketNode(ctx context.Context, ticketID int64, nodeID string) (domain.Task, error)
 	// ListAttempts 查询任务全部执行尝试。
 	ListAttempts(ctx context.Context, taskID int64) ([]domain.TaskAttempt, error)
+	// AttemptInput 根据工单执行尝试读取已脱敏的实际输入。
+	AttemptInput(ctx context.Context, taskID, attemptID int64) (*etaskclient.InputSnapshot, error)
 	// Logs 根据执行尝试读取 etask 日志。
 	Logs(ctx context.Context, attemptID, minID int64, limit int) ([]etaskclient.ExecutionLog, int64, error)
 	// ReconcileTask 使用 etask 持久化状态对账长时间运行中的任务。
@@ -397,6 +399,20 @@ func (s *taskService) enrichTaskOutput(ctx context.Context, task domain.Task) (d
 
 func (s *taskService) ListAttempts(ctx context.Context, taskID int64) ([]domain.TaskAttempt, error) {
 	return s.attempts.ListByTaskID(ctx, taskID)
+}
+
+func (s *taskService) AttemptInput(ctx context.Context, taskID, attemptID int64) (*etaskclient.InputSnapshot, error) {
+	attempt, err := s.attempts.FindByID(ctx, attemptID)
+	if err != nil {
+		return nil, fmt.Errorf("查询执行尝试失败: %w", err)
+	}
+	if tenantID := ctxutil.GetTenantID(ctx).Int64(); tenantID <= 0 || attempt.TenantID != tenantID || attempt.TaskID != taskID {
+		return nil, errs.NotFound("TASK_ATTEMPT_NOT_FOUND", "未找到所选执行尝试")
+	}
+	if !attempt.HasExecution() || attempt.RequestID == "" {
+		return nil, nil
+	}
+	return s.etask.Input(ctx, attempt.ExecutionID, attempt.RequestID)
 }
 
 func (s *taskService) Logs(ctx context.Context, attemptID, minID int64,

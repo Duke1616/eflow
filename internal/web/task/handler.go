@@ -61,6 +61,10 @@ func (h *Handler) PrivateRoutes(server *gin.Engine) {
 	group.POST("/attempt/logs", h.Define("执行尝试日志", "logs").
 		NoSync().
 		Bind(ginx.B[LogsReq](h.Logs)))
+
+	group.POST("/attempt/input", h.Define("执行输入快照", "execution_input").
+		Needs(permission.Task.ViewAttempts, etaskperm.Manager.ExecutionParameters).
+		Bind(ginx.B[AttemptInputReq](h.AttemptInput)))
 }
 func (h *Handler) ListTask(ctx *ginx.Context, req ListTaskReq) (ginx.Result, error) {
 	if err := normalizePage(&req.Page); err != nil {
@@ -132,6 +136,17 @@ func (h *Handler) ListAttempts(ctx *ginx.Context, req ListAttemptsReq) (ginx.Res
 		return toAttemptVO(attempt)
 	})
 	return ginx.Result{Msg: "success", Data: ListAttemptsResp{Attempts: result}}, nil
+}
+
+func (h *Handler) AttemptInput(ctx *ginx.Context, req AttemptInputReq) (ginx.Result, error) {
+	if req.TaskID <= 0 || req.AttemptID <= 0 {
+		return invalidParameterResult(fmt.Errorf("执行尝试查询参数非法")), nil
+	}
+	snapshot, err := h.svc.AttemptInput(ctx, req.TaskID, req.AttemptID)
+	if err != nil {
+		return handleTaskError(err)
+	}
+	return ginx.Result{Msg: "success", Data: AttemptInputResp{Input: snapshot}}, nil
 }
 
 func (h *Handler) Logs(ctx *ginx.Context, req LogsReq) (ginx.Result, error) {
