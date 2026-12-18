@@ -12,7 +12,6 @@ import (
 	"github.com/Duke1616/eflow/pkg/contract/permission"
 	"github.com/Duke1616/eiam/pkg/web/capability"
 	"github.com/ecodeclub/ginx"
-	"github.com/gin-gonic/gin"
 	"github.com/samber/lo"
 )
 
@@ -31,51 +30,39 @@ func NewHandler(svc workflowSvc.Service) *Handler {
 }
 
 // PrivateRoutes 注册需要登录及安全 Capability 拦截防护的私有路由组
-func (h *Handler) PrivateRoutes(server *gin.Engine) {
+func (h *Handler) PrivateRoutes(server *capability.PrivateGroup) {
 	g := server.Group("/api/workflow")
 
 	// 流程主实体写动作防护
-	g.POST("/create", h.Define("创建流程", "add").
-		Needs(permission.Workflow.Get, "iam:user:view").
-		Bind(ginx.B[CreateReq](h.Create)),
+	g.POST("/create", g.Define("创建流程", "add").
+		Needs(permission.Workflow.Get, "iam:user:view"), ginx.B[CreateReq](h.Create),
 	)
-	g.POST("/update", h.Define("修改流程", "edit").
-		Needs(permission.Workflow.Get, "iam:user:view").
-		Bind(ginx.B[UpdateReq](h.Update)),
+	g.POST("/update", g.Define("修改流程", "edit").
+		Needs(permission.Workflow.Get, "iam:user:view"), ginx.B[UpdateReq](h.Update),
 	)
-	g.DELETE("/delete/:id", h.Define("删除流程", "delete").
-		Bind(ginx.W(h.Delete)),
-	)
-	g.POST("/deploy", h.Define("流程发布", "deploy").
-		Needs(permission.Workflow.Get).
-		Bind(ginx.B[DeployReq](h.Deploy)),
+	g.DELETE("/delete/:id", g.Define("删除流程", "delete"), ginx.W(h.Delete))
+	g.POST("/deploy", g.Define("流程发布", "deploy").
+		Needs(permission.Workflow.Get), ginx.B[DeployReq](h.Deploy),
 	)
 
 	// 流程主实体读动作及模糊搜索
-	g.POST("/list", h.Define("流程列表", "view").
-		Needs("iam:user:view").
-		Bind(ginx.B[ListReq](h.List)),
+	g.POST("/list", g.Define("流程列表", "view").
+		Needs("iam:user:view"), ginx.B[ListReq](h.List),
 	)
-	g.POST("/list/by_keyword", h.Define("模糊检索流程模板", "view_by_keyword").
-		NoSync().
-		Bind(ginx.B[ByKeywordReq](h.ByKeyword)),
+	g.POST("/list/by_keyword", g.Define("模糊检索流程模板", "view_by_keyword").
+		NoSync(), ginx.B[ByKeywordReq](h.ByKeyword),
 	)
-	g.POST("/by_ids", h.Define("批量获取流程详情", "view_by_ids").
-		NoSync().
-		Bind(ginx.B[FindByIdsReq](h.FindByIds)),
+	g.POST("/by_ids", g.Define("批量获取流程详情", "view_by_ids").
+		NoSync(), ginx.B[FindByIdsReq](h.FindByIds),
 	)
-	g.POST("/automation/nodes", h.Define("查询流程自动化节点", "view_automation_nodes").
-		NoSync().
-		Bind(ginx.B[AutomationNodesReq](h.AutomationNodes)),
+	g.POST("/automation/nodes", g.Define("查询流程自动化节点", "view_automation_nodes").
+		NoSync(), ginx.B[AutomationNodesReq](h.AutomationNodes),
 	)
-	g.GET("/detail/:id", h.Define("流程详情", "get").
-		Bind(ginx.W(h.Detail)),
-	)
+	g.GET("/detail/:id", g.Define("流程详情", "get"), ginx.W(h.Detail))
 
 	// 工单审批流转状态轨迹地图（跨领域挂载到 ticket:manager 领域）
-	g.POST("/graph", h.For(model.Manager).Define("流程轨迹图", "graph").
-		Group("工单中心/工单详情").
-		Bind(ginx.B[OrderGraphReq](h.FindOrderGraph)),
+	g.POST("/graph", g.For(model.Manager).Define("流程轨迹图", "graph").
+		Group("工单中心/工单详情"), ginx.B[OrderGraphReq](h.FindOrderGraph),
 	)
 }
 

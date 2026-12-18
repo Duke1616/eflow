@@ -13,7 +13,6 @@ import (
 	"github.com/Duke1616/eiam/pkg/ctxutil"
 	"github.com/Duke1616/eiam/pkg/web/capability"
 	"github.com/ecodeclub/ginx"
-	"github.com/gin-gonic/gin"
 	"github.com/samber/lo"
 )
 
@@ -32,74 +31,62 @@ func NewHandler(svc templateSvc.Service) *Handler {
 }
 
 // PrivateRoutes 注册需要经过登陆校验及安全 Capability 策略检查的私有路由
-func (h *Handler) PrivateRoutes(server *gin.Engine) {
+func (h *Handler) PrivateRoutes(server *capability.PrivateGroup) {
 	// --- Template 工单模板业务路由 ---
 	g := server.Group("/api/template")
-	g.GET("/detail/:id", h.Define("工单模板详情", "get").
-		Bind(ginx.W(h.DetailTemplate)),
+	g.GET("/detail/:id", g.Define("工单模板详情", "get"),
+		ginx.W(h.DetailTemplate),
 	)
-	g.POST("/list", h.Define("工单模板列表", "view").
-		Needs(permission.Workflow.ViewByIds, permission.Template.ViewGroupSummary).
-		Bind(ginx.B[ListTemplateReq](h.ListTemplate)),
+	g.POST("/list", g.Define("工单模板列表", "view").
+		Needs(permission.Workflow.ViewByIds, permission.Template.ViewGroupSummary),
+		ginx.B[ListTemplateReq](h.ListTemplate),
 	)
 
-	g.POST("/by_ids", h.Define("批量获取模板详情", "view_by_ids").
-		NoSync().
-		Bind(ginx.B[FindByTemplateIds](h.FindByTemplateIds)),
+	g.POST("/by_ids", g.Define("批量获取模板详情", "view_by_ids").
+		NoSync(),
+		ginx.B[FindByTemplateIds](h.FindByTemplateIds),
 	)
-	g.POST("/get_by_workflow_id", h.Define("根据流程获取模板", "view_by_workflow_id").
-		NoSync().
-		Bind(ginx.B[GetTemplatesByWorkFlowIdReq](h.GetTemplatesByWorkflowId)),
+	g.POST("/get_by_workflow_id", g.Define("根据流程获取模板", "view_by_workflow_id").
+		NoSync(),
+		ginx.B[GetTemplatesByWorkFlowIdReq](h.GetTemplatesByWorkflowId),
 	)
-	g.POST("/rules/by_workflow_id", h.Define("获取流程绑定模板校验链", "rules_by_workflow_id").
-		NoSync().
-		Bind(ginx.B[GetRulesByWorkFlowIdReq](h.GetRulesByWorkFlowId)),
+	g.POST("/rules/by_workflow_id", g.Define("获取流程绑定模板校验链", "rules_by_workflow_id").
+		NoSync(), ginx.B[GetRulesByWorkFlowIdReq](h.GetRulesByWorkFlowId),
 	)
-	g.POST("/create", h.Define("创建工单模板", "add").
-		Needs(permission.Template.ViewGroup, permission.Workflow.View, permission.Workflow.Get).
-		Bind(ginx.B[CreateTemplateReq](h.CreateTemplate)),
+	g.POST("/create", g.Define("创建工单模板", "add").
+		Needs(permission.Template.ViewGroup, permission.Workflow.View, permission.Workflow.Get), ginx.B[CreateTemplateReq](h.CreateTemplate),
 	)
-	g.POST("/update", h.Define("修改工单模板", "edit").
-		Needs(permission.Template.Get, permission.Template.ViewGroup, permission.Workflow.View, permission.Workflow.Get).
-		Bind(ginx.B[UpdateTemplateReq](h.UpdateTemplate)),
+	g.POST("/update", g.Define("修改工单模板", "edit").
+		Needs(permission.Template.Get, permission.Template.ViewGroup, permission.Workflow.View, permission.Workflow.Get), ginx.B[UpdateTemplateReq](h.UpdateTemplate),
 	)
-	g.DELETE("/delete/:id", h.Define("删除工单模板", "delete").
-		Bind(ginx.W(h.DeleteTemplate)),
-	)
+	g.DELETE("/delete/:id", g.Define("删除工单模板", "delete"), ginx.W(h.DeleteTemplate))
 
 	// 收藏功能
-	g.POST("/favorite/toggle", h.Define("收藏状态变更", "toggle_favorite").
-		NoSync().
-		Bind(ginx.B[ToggleFavoriteReq](h.ToggleFavorite)),
+	g.POST("/favorite/toggle", g.Define("收藏状态变更", "toggle_favorite").
+		NoSync(), ginx.B[ToggleFavoriteReq](h.ToggleFavorite),
 	)
-	g.POST("/favorite/list", h.Define("模板收藏夹", "view_favorite").
-		NoSync().
-		Bind(ginx.W(h.ListFavoriteTemplates)),
+	g.POST("/favorite/list", g.Define("模板收藏夹", "view_favorite").
+		NoSync(), ginx.W(h.ListFavoriteTemplates),
 	)
 
 	// --- TemplateGroup 工单分类分组路由 ---
 	gg := server.Group("/api/template/group")
-	gg.POST("/list", h.Define("查询模板分组列表", "view_group").
+	gg.POST("/list", gg.Define("查询模板分组列表", "view_group").
 		Group("工单模板/模板分类").
-		NoSync().
-		Bind(ginx.B[Page](h.ListTemplateGroup)),
+		NoSync(), ginx.B[Page](h.ListTemplateGroup),
 	)
-	gg.POST("/summary", h.Define("查询模板分组摘要", "view_group_summary").
+	gg.POST("/summary", gg.Define("查询模板分组摘要", "view_group_summary").
 		Group("工单模板/模板分类").
-		NoSync().
-		Bind(ginx.W(h.ListTemplateGroupSummary)),
+		NoSync(), ginx.W(h.ListTemplateGroupSummary),
 	)
-	gg.POST("/create", h.Define("创建模板分类", "add_group").
-		Group("工单模板/模板分类").
-		Bind(ginx.B[CreateTemplateGroupReq](h.CreateTemplateGroup)),
+	gg.POST("/create", gg.Define("创建模板分类", "add_group").
+		Group("工单模板/模板分类"), ginx.B[CreateTemplateGroupReq](h.CreateTemplateGroup),
 	)
-	gg.POST("/update", h.Define("修改模板分类", "edit_group").
-		Group("工单模板/模板分类").
-		Bind(ginx.B[UpdateTemplateGroupReq](h.UpdateTemplateGroup)),
+	gg.POST("/update", gg.Define("修改模板分类", "edit_group").
+		Group("工单模板/模板分类"), ginx.B[UpdateTemplateGroupReq](h.UpdateTemplateGroup),
 	)
-	gg.DELETE("/delete/:id", h.Define("删除模板分类", "delete_group").
-		Group("工单模板/模板分类").
-		Bind(ginx.W(h.DeleteTemplateGroup)),
+	gg.DELETE("/delete/:id", gg.Define("删除模板分类", "delete_group").
+		Group("工单模板/模板分类"), ginx.W(h.DeleteTemplateGroup),
 	)
 }
 

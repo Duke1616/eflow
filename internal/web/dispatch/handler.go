@@ -39,31 +39,31 @@ func NewHandler(svc dispatchSvc.Service) *Handler {
 	}
 }
 
-func (h *Handler) PublicRoutes(server *gin.Engine) {
+func (h *Handler) PublicRoutes(server gin.IRouter) {
 	// 目前无公共 API
 }
 
-func (h *Handler) PrivateRoutes(server *gin.Engine) {
+func (h *Handler) PrivateRoutes(server *capability.PrivateGroup) {
 	g := server.Group("/api/dispatch")
-	g.POST("/create", h.Define("创建执行单元路由", "add").
-		Needs(permission.Workflow.ViewAutomationNodes, etaskperm.Runner.Ids).
-		Bind(ginx.B[CreateDispatchReq](h.Create)),
+	g.POST("/create", g.Define("创建执行单元路由", "add").
+		Needs(permission.Workflow.ViewAutomationNodes, etaskperm.Runner.Ids),
+		ginx.B[CreateDispatchReq](h.Create),
 	)
-	g.POST("/update", h.Define("修改执行单元路由", "edit").
-		Needs(permission.Workflow.ViewAutomationNodes, etaskperm.Runner.Ids).
-		Bind(ginx.B[UpdateDispatchReq](h.Update)),
+	g.POST("/update", g.Define("修改执行单元路由", "edit").
+		Needs(permission.Workflow.ViewAutomationNodes, etaskperm.Runner.Ids),
+		ginx.B[UpdateDispatchReq](h.Update),
 	)
-	g.POST("/delete", h.Define("删除执行单元路由", "delete").
-		Bind(ginx.B[DeleteDispatchReq](h.Delete)),
+	g.POST("/delete", g.Define("删除执行单元路由", "delete"),
+		ginx.B[DeleteDispatchReq](h.Delete),
 	)
-	g.POST("/sync", h.Define("复制执行单元路由", "sync").
-		Needs(permission.Template.ViewByWorkflowId).
-		Bind(ginx.B[SyncDispatchReq](h.Sync)),
+	g.POST("/sync", g.Define("复制执行单元路由", "sync").
+		Needs(permission.Template.ViewByWorkflowId),
+		ginx.B[SyncDispatchReq](h.Sync),
 	)
-	g.POST("/list/by_template_id", h.Define("执行单元路由列表", "view").
+	g.POST("/list/by_template_id", g.Define("执行单元路由列表", "view").
 		Needs(permission.Template.Get, etaskperm.Runner.Ids, etaskperm.Runner.ViewExcludeCodebookId,
-			permission.Workflow.ViewAutomationNodes).
-		Bind(ginx.B[ListByTemplateId](h.ListByTemplateId)),
+			permission.Workflow.ViewAutomationNodes),
+		ginx.B[ListByTemplateId](h.ListByTemplateId),
 	)
 }
 

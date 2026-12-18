@@ -11,7 +11,7 @@ eflow 是工单流程编排服务，负责工单创建、审批流实例流转�
 
 ## 技术栈
 
-- Go 1.26
+- Go 1.27
 - Gin / ginx
 - GORM / MySQL
 - Redis

@@ -14,7 +14,6 @@ import (
 	"github.com/Duke1616/eiam/pkg/web/capability"
 	etaskperm "github.com/Duke1616/etask/pkg/contract/permission"
 	"github.com/ecodeclub/ginx"
-	"github.com/gin-gonic/gin"
 	"github.com/samber/lo"
 )
 
@@ -37,34 +36,27 @@ func NewHandler(svc taskSvc.Service) *Handler {
 }
 
 // PrivateRoutes 注册自动化任务私有接口。
-func (h *Handler) PrivateRoutes(server *gin.Engine) {
+func (h *Handler) PrivateRoutes(server *capability.PrivateGroup) {
 	group := server.Group("/api/task")
-	group.POST("/list", h.Define("自动化任务列表", "view").
-		Bind(ginx.B[ListTaskReq](h.ListTask)))
+	group.POST("/list", group.Define("自动化任务列表", "view"), ginx.B[ListTaskReq](h.ListTask))
 
-	listByTicket := h.For(model.Manager).Define("关联自动化任务", "view_tasks").
-		Group("工单中心/工单详情").
-		Bind(ginx.B[ListTaskByTicketIDReq](h.ListTaskByTicketID))
-	group.POST("/list/by_ticket_id", listByTicket)
-	group.POST("/list/by_instance_id", listByTicket)
+	listByTicket := group.For(model.Manager).Define("关联自动化任务", "view_tasks").
+		Group("工单中心/工单详情")
+	group.POST("/list/by_ticket_id", listByTicket, ginx.B[ListTaskByTicketIDReq](h.ListTaskByTicketID))
+	group.POST("/list/by_instance_id", listByTicket, ginx.B[ListTaskByTicketIDReq](h.ListTaskByTicketID))
 
-	group.POST("/retry", h.Define("重试自动化任务", "retry").
-		Bind(ginx.B[RetryReq](h.Retry)))
+	group.POST("/retry", group.Define("重试自动化任务", "retry"), ginx.B[RetryReq](h.Retry))
 
-	group.POST("/terminate", h.Define("强制终止自动化任务", "terminate").
-		Bind(ginx.B[TerminateReq](h.Terminate)))
+	group.POST("/terminate", group.Define("强制终止自动化任务", "terminate"), ginx.B[TerminateReq](h.Terminate))
 
-	group.POST("/attempt/list", h.Define("执行尝试列表", "view_attempts").
-		Needs(permission.Task.Logs, etaskperm.Manager.Logs).
-		Bind(ginx.B[ListAttemptsReq](h.ListAttempts)))
+	group.POST("/attempt/list", group.Define("执行尝试列表", "view_attempts").
+		Needs(permission.Task.Logs, etaskperm.Manager.Logs), ginx.B[ListAttemptsReq](h.ListAttempts))
 
-	group.POST("/attempt/logs", h.Define("执行尝试日志", "logs").
-		NoSync().
-		Bind(ginx.B[LogsReq](h.Logs)))
+	group.POST("/attempt/logs", group.Define("执行尝试日志", "logs").
+		NoSync(), ginx.B[LogsReq](h.Logs))
 
-	group.POST("/attempt/input", h.Define("执行输入快照", "execution_input").
-		Needs(permission.Task.ViewAttempts, etaskperm.Manager.ExecutionParameters).
-		Bind(ginx.B[AttemptInputReq](h.AttemptInput)))
+	group.POST("/attempt/input", group.Define("执行输入快照", "execution_input").
+		Needs(permission.Task.ViewAttempts, etaskperm.Manager.ExecutionParameters), ginx.B[AttemptInputReq](h.AttemptInput))
 }
 func (h *Handler) ListTask(ctx *ginx.Context, req ListTaskReq) (ginx.Result, error) {
 	if err := normalizePage(&req.Page); err != nil {
