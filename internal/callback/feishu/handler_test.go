@@ -15,7 +15,6 @@ import (
 	ticketmocks "github.com/Duke1616/eflow/internal/service/ticket/mocks"
 	"github.com/gotomicro/ego/core/elog"
 	larkcallback "github.com/larksuite/oapi-sdk-go/v3/event/dispatcher/callback"
-	"github.com/samber/lo"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 )
@@ -217,7 +216,7 @@ func TestExtractChannelActionEvent_ActionFallback(t *testing.T) {
 		Event: &larkcallback.CardActionTriggerRequest{
 			Action: &larkcallback.CallBackAction{
 				Name: "",
-				Value: map[string]interface{}{
+				Value: map[string]any{
 					"action":    "progress",
 					"ticket_id": "2735",
 					"task_id":   "5246",
@@ -225,7 +224,7 @@ func TestExtractChannelActionEvent_ActionFallback(t *testing.T) {
 				},
 			},
 			Operator: &larkcallback.Operator{
-				UserID: lo.ToPtr("bcegag66"),
+				UserID: new("bcegag66"),
 			},
 			Context: &larkcallback.Context{
 				OpenMessageID: "om_123456",

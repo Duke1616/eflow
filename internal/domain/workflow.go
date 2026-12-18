@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"slices"
 )
 
 // NotifyMethod 通知渠道类型定义
@@ -149,12 +150,7 @@ func (p FlowPolicy) AllowsMode(mode RejectMode) bool {
 	if !p.AllowReject {
 		return false
 	}
-	for _, m := range p.RejectModes {
-		if m == mode {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(p.RejectModes, mode)
 }
 
 // CanTerminate 是否允许直接否决终止

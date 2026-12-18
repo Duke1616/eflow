@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+	"uuid"
 
 	notificationv1 "github.com/Duke1616/eflow/api/proto/gen/ealert/notification/v1"
 	templatev1 "github.com/Duke1616/eflow/api/proto/gen/ealert/template/v1"
@@ -12,7 +13,6 @@ import (
 	"github.com/Duke1616/eflow/internal/pkg/notification"
 	"github.com/Duke1616/eflow/internal/pkg/notification/provider"
 	"github.com/Duke1616/enotify/notify/feishu/card"
-	"github.com/google/uuid"
 	"github.com/gotomicro/ego/core/elog"
 	"google.golang.org/protobuf/types/known/structpb"
 )
@@ -51,7 +51,7 @@ func (f *grpcProvider) Send(ctx context.Context, src notification.Notification) 
 		builder.SetImageKey(src.Template.ImageKey)
 	}
 
-	var rawMap map[string]interface{}
+	var rawMap map[string]any
 	bytes, err := json.Marshal(builder.Build())
 	if err != nil {
 		return notification.NewErrorResponse(string(notification.ErrorCodeBuildFailed), err.Error()), fmt.Errorf("%w: %v", notification.ErrBuildMessage, err)

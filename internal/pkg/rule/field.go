@@ -3,6 +3,7 @@ package rule
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
 	"sort"
 	"strconv"
@@ -23,17 +24,15 @@ type Field struct {
 type FieldProcessor struct {
 	rules      []Rule
 	provide    uint8
-	data       map[string]interface{}
+	data       map[string]any
 	ruleMap    map[string]Rule
-	optionsMap map[string]map[interface{}]string
+	optionsMap map[string]map[any]string
 }
 
-func GetFields(rules []Rule, provide uint8, data map[string]interface{}) []Field {
+func GetFields(rules []Rule, provide uint8, data map[string]any) []Field {
 	// 浅拷贝表单数据，防止内部删除隐藏字段或系统保留变量破坏调用方的原始数据结构
-	clonedData := make(map[string]interface{}, len(data))
-	for k, v := range data {
-		clonedData[k] = v
-	}
+	clonedData := make(map[string]any, len(data))
+	maps.Copy(clonedData, data)
 
 	fp := &FieldProcessor{
 		rules:   rules,
@@ -59,10 +58,10 @@ func (fp *FieldProcessor) initialize() {
 		return element.Field
 	})
 
-	fp.optionsMap = make(map[string]map[interface{}]string)
+	fp.optionsMap = make(map[string]map[any]string)
 	for _, r := range fp.rules {
 		if len(r.Options) > 0 {
-			fp.optionsMap[r.Field] = slice.ToMapV(r.Options, func(opt Options) (interface{}, string) {
+			fp.optionsMap[r.Field] = slice.ToMapV(r.Options, func(opt Options) (any, string) {
 				return opt.Value, opt.Label
 			})
 		}
@@ -136,7 +135,7 @@ func (fp *FieldProcessor) processWechatFields() []Field {
 	return fields
 }
 
-func wechatUnmarshal(data map[string]interface{}) (workwx.OAApprovalDetail, error) {
+func wechatUnmarshal(data map[string]any) (workwx.OAApprovalDetail, error) {
 	evtData, err := json.Marshal(data)
 	if err != nil {
 		return workwx.OAApprovalDetail{}, err
@@ -191,7 +190,7 @@ func (fp *FieldProcessor) getFieldTitle(field string) string {
 	return field
 }
 
-func (fp *FieldProcessor) getDisplayValue(field string, value interface{}) string {
+func (fp *FieldProcessor) getDisplayValue(field string, value any) string {
 	if value == nil {
 		return ""
 	}
@@ -202,7 +201,7 @@ func (fp *FieldProcessor) getDisplayValue(field string, value interface{}) strin
 	return fp.processSingleValue(field, value)
 }
 
-func (fp *FieldProcessor) processSliceValue(field string, value interface{}) string {
+func (fp *FieldProcessor) processSliceValue(field string, value any) string {
 	sli := reflect.ValueOf(value)
 	results := make([]string, 0, sli.Len())
 
@@ -218,7 +217,7 @@ func (fp *FieldProcessor) processSliceValue(field string, value interface{}) str
 	return strings.Join(results, ", ")
 }
 
-func (fp *FieldProcessor) processSingleValue(field string, value interface{}) string {
+func (fp *FieldProcessor) processSingleValue(field string, value any) string {
 	if label := fp.getOptionLabel(field, value); label != "" {
 		return label
 	}
@@ -238,7 +237,7 @@ func (fp *FieldProcessor) processSingleValue(field string, value interface{}) st
 	return display
 }
 
-func (fp *FieldProcessor) getOptionLabel(field string, value interface{}) string {
+func (fp *FieldProcessor) getOptionLabel(field string, value any) string {
 	options, ok := fp.optionsMap[field]
 	if !ok {
 		return ""
@@ -265,12 +264,12 @@ func (fp *FieldProcessor) getOptionLabel(field string, value interface{}) string
 	return ""
 }
 
-func convertToNumber(value interface{}) (float64, error) {
+func convertToNumber(value any) (float64, error) {
 	switch v := value.(type) {
 	case int, int8, int16, int32, int64,
 		uint, uint8, uint16, uint32, uint64,
 		float32, float64:
-		return reflect.ValueOf(v).Convert(reflect.TypeOf(float64(0))).Float(), nil
+		return reflect.ValueOf(v).Convert(reflect.TypeFor[float64]()).Float(), nil
 	default:
 		return 0, fmt.Errorf("not a number")
 	}

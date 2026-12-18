@@ -41,18 +41,16 @@ func (s *AutomationTestSuite) TearDownTest() {
 func (s *AutomationTestSuite) TestSend() {
 	ctx := context.Background()
 	info := strategy.Info{
-		FlowContext: strategy.FlowContext{
-			InstID: 200,
-			CurrentNode: &strategy.CurrentNode{
-				NodeID: "auto1",
-			},
+		InstID: 200,
+		CurrentNode: &strategy.CurrentNode{
+			NodeID: "auto1",
 		},
 	}
 
 	// 1. Mock GetNode
 	s.mockBase.EXPECT().GetNode(info, "auto1").Return([]*flowdsl.Node{}, &flowdsl.Node{
-		ID:       "auto1",
-		Type:     flowdsl.NodeAutoTask,
+		ID:   "auto1",
+		Type: flowdsl.NodeAutoTask,
 		AutoTask: &flowdsl.AutoTaskConfig{
 			IsNotify:     true,
 			NotifyMethod: []int64{2}, // ProcessNowSend
@@ -111,11 +109,9 @@ func TestAutomationNotificationChannelReceiver(t *testing.T) {
 			mockBase.EXPECT().Logger().Return(elog.DefaultLogger).AnyTimes()
 
 			info := strategy.Info{
-				Channel: testCase.channel,
-				FlowContext: strategy.FlowContext{
-					InstID:      200,
-					CurrentNode: &strategy.CurrentNode{NodeID: "auto1"},
-				},
+				Channel:     testCase.channel,
+				InstID:      200,
+				CurrentNode: &strategy.CurrentNode{NodeID: "auto1"},
 			}
 
 			mockBase.EXPECT().GetNode(gomock.Any(), "auto1").Return([]*flowdsl.Node{}, &flowdsl.Node{

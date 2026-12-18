@@ -14,7 +14,7 @@ type TitleContext struct {
 	TicketTitle        string // 工单已持久化或手动重命名的标题（非空时优先级高于默认规则）
 	StarterDisplayName string // 实际发起人展示名称
 	TemplateName       string // 所属模板名称
-	TicketData         map[string]interface{}
+	TicketData         map[string]any
 }
 
 // ResolveTicketTitle 解析最终展示的工单标题。

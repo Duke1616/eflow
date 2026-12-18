@@ -26,7 +26,7 @@ func TestValidator_TableDriven(t *testing.T) {
 			flow: map[string]any{
 				"nodes": []map[string]any{
 					{"id": "start-1", "type": "start"},
-					{"id": "user-1", "type": "user", "properties": map[string]interface{}{"name": "审批", "rule": "appoint", "approved": []string{"admin"}}},
+					{"id": "user-1", "type": "user", "properties": map[string]any{"name": "审批", "rule": "appoint", "approved": []string{"admin"}}},
 					{"id": "end-1", "type": "end"},
 				},
 				"edges": []map[string]any{
@@ -43,8 +43,8 @@ func TestValidator_TableDriven(t *testing.T) {
 				"nodes": []map[string]any{
 					{"id": "start-1", "type": "start"},
 					{"id": "fork-1", "type": "parallel"},
-					{"id": "user-a", "type": "user", "properties": map[string]interface{}{"name": "技术审批", "rule": "appoint", "approved": []string{"tech"}}},
-					{"id": "user-b", "type": "user", "properties": map[string]interface{}{"name": "财务审批", "rule": "appoint", "approved": []string{"finance"}}},
+					{"id": "user-a", "type": "user", "properties": map[string]any{"name": "技术审批", "rule": "appoint", "approved": []string{"tech"}}},
+					{"id": "user-b", "type": "user", "properties": map[string]any{"name": "财务审批", "rule": "appoint", "approved": []string{"finance"}}},
 					{"id": "join-1", "type": "parallel"},
 					{"id": "end-1", "type": "end"},
 				},
@@ -68,8 +68,8 @@ func TestValidator_TableDriven(t *testing.T) {
 					{"id": "selective-1", "type": "selective"},
 					{"id": "cond-a", "type": "condition"},
 					{"id": "cond-b", "type": "condition"},
-					{"id": "user-a", "type": "user", "properties": map[string]interface{}{"name": "后端", "rule": "appoint", "approved": []string{"yangwz"}}},
-					{"id": "user-b", "type": "user", "properties": map[string]interface{}{"name": "前端", "rule": "appoint", "approved": []string{"zhangsan"}}},
+					{"id": "user-a", "type": "user", "properties": map[string]any{"name": "后端", "rule": "appoint", "approved": []string{"yangwz"}}},
+					{"id": "user-b", "type": "user", "properties": map[string]any{"name": "前端", "rule": "appoint", "approved": []string{"zhangsan"}}},
 					{"id": "join-1", "type": "parallel"},
 					{"id": "end-1", "type": "end"},
 				},
@@ -77,8 +77,8 @@ func TestValidator_TableDriven(t *testing.T) {
 					{"id": "e1", "sourceNodeId": "start-1", "targetNodeId": "selective-1"},
 					{"id": "e2", "sourceNodeId": "selective-1", "targetNodeId": "cond-a"},
 					{"id": "e3", "sourceNodeId": "selective-1", "targetNodeId": "cond-b"},
-					{"id": "e4", "sourceNodeId": "cond-a", "targetNodeId": "user-a", "properties": map[string]interface{}{"expression": "$env = 'backend'"}},
-					{"id": "e5", "sourceNodeId": "cond-b", "targetNodeId": "user-b", "properties": map[string]interface{}{"expression": "$env = 'frontend'"}},
+					{"id": "e4", "sourceNodeId": "cond-a", "targetNodeId": "user-a", "properties": map[string]any{"expression": "$env = 'backend'"}},
+					{"id": "e5", "sourceNodeId": "cond-b", "targetNodeId": "user-b", "properties": map[string]any{"expression": "$env = 'frontend'"}},
 					{"id": "e6", "sourceNodeId": "user-a", "targetNodeId": "join-1"},
 					{"id": "e7", "sourceNodeId": "user-b", "targetNodeId": "join-1"},
 					{"id": "e8", "sourceNodeId": "join-1", "targetNodeId": "end-1"},
@@ -92,17 +92,17 @@ func TestValidator_TableDriven(t *testing.T) {
 			flow: map[string]any{
 				"nodes": []map[string]any{
 					{"id": "start-1", "type": "start"},
-					{"id": "user-1", "type": "user", "properties": map[string]interface{}{"name": "发起", "rule": "appoint", "approved": []string{"admin"}}},
+					{"id": "user-1", "type": "user", "properties": map[string]any{"name": "发起", "rule": "appoint", "approved": []string{"admin"}}},
 					{"id": "cond-1", "type": "condition"},
-					{"id": "user-pass", "type": "user", "properties": map[string]interface{}{"name": "快速通过", "rule": "appoint", "approved": []string{"leader"}}},
-					{"id": "user-audit", "type": "user", "properties": map[string]interface{}{"name": "普通审核", "rule": "appoint", "approved": []string{"auditor"}}},
+					{"id": "user-pass", "type": "user", "properties": map[string]any{"name": "快速通过", "rule": "appoint", "approved": []string{"leader"}}},
+					{"id": "user-audit", "type": "user", "properties": map[string]any{"name": "普通审核", "rule": "appoint", "approved": []string{"auditor"}}},
 					{"id": "end-1", "type": "end"},
 				},
 				"edges": []map[string]any{
 					{"id": "e1", "sourceNodeId": "start-1", "targetNodeId": "user-1"},
 					{"id": "e2", "sourceNodeId": "user-1", "targetNodeId": "cond-1"},
-					{"id": "e3", "sourceNodeId": "cond-1", "targetNodeId": "user-pass", "properties": map[string]interface{}{"expression": "$score >= 90"}},
-					{"id": "e4", "sourceNodeId": "cond-1", "targetNodeId": "user-audit", "properties": map[string]interface{}{"expression": "$score < 90"}},
+					{"id": "e3", "sourceNodeId": "cond-1", "targetNodeId": "user-pass", "properties": map[string]any{"expression": "$score >= 90"}},
+					{"id": "e4", "sourceNodeId": "cond-1", "targetNodeId": "user-audit", "properties": map[string]any{"expression": "$score < 90"}},
 					{"id": "e5", "sourceNodeId": "user-pass", "targetNodeId": "end-1"},
 					{"id": "e6", "sourceNodeId": "user-audit", "targetNodeId": "end-1"},
 				},
@@ -120,13 +120,13 @@ func TestValidator_TableDriven(t *testing.T) {
 				"nodes": []map[string]any{
 					{"id": "start", "type": "start"},
 					{"id": "cond", "type": "condition"},
-					{"id": "user1", "type": "user", "properties": map[string]interface{}{"name": "用户1"}},
-					{"id": "user2", "type": "user", "properties": map[string]interface{}{"name": "用户2"}},
+					{"id": "user1", "type": "user", "properties": map[string]any{"name": "用户1"}},
+					{"id": "user2", "type": "user", "properties": map[string]any{"name": "用户2"}},
 					{"id": "end", "type": "end"},
 				},
 				"edges": []map[string]any{
 					{"id": "e1", "sourceNodeId": "start", "targetNodeId": "cond"},
-					{"id": "e2", "sourceNodeId": "cond", "targetNodeId": "user1", "properties": map[string]interface{}{"expression": "$a=1"}},
+					{"id": "e2", "sourceNodeId": "cond", "targetNodeId": "user1", "properties": map[string]any{"expression": "$a=1"}},
 					{"id": "e3", "sourceNodeId": "cond", "targetNodeId": "user2"}, // 缺少 expression
 					{"id": "e4", "sourceNodeId": "user1", "targetNodeId": "end"},
 					{"id": "e5", "sourceNodeId": "user2", "targetNodeId": "end"},
@@ -144,8 +144,8 @@ func TestValidator_TableDriven(t *testing.T) {
 					{"id": "sel", "type": "selective"},
 					{"id": "cond-a", "type": "condition"},
 					{"id": "cond-b", "type": "condition"},
-					{"id": "user-a", "type": "user", "properties": map[string]interface{}{"name": "后端"}},
-					{"id": "user-b", "type": "user", "properties": map[string]interface{}{"name": "前端"}},
+					{"id": "user-a", "type": "user", "properties": map[string]any{"name": "后端"}},
+					{"id": "user-b", "type": "user", "properties": map[string]any{"name": "前端"}},
 					{"id": "join", "type": "parallel"},
 					{"id": "end", "type": "end"},
 				},
@@ -153,7 +153,7 @@ func TestValidator_TableDriven(t *testing.T) {
 					{"id": "e1", "sourceNodeId": "start", "targetNodeId": "sel"},
 					{"id": "e2", "sourceNodeId": "sel", "targetNodeId": "cond-a"},
 					{"id": "e3", "sourceNodeId": "sel", "targetNodeId": "cond-b"},
-					{"id": "e4", "sourceNodeId": "cond-a", "targetNodeId": "user-a", "properties": map[string]interface{}{"expression": "$env='backend'"}},
+					{"id": "e4", "sourceNodeId": "cond-a", "targetNodeId": "user-a", "properties": map[string]any{"expression": "$env='backend'"}},
 					{"id": "e5", "sourceNodeId": "cond-b", "targetNodeId": "user-b"}, // 单出边，未配表达式
 					{"id": "e6", "sourceNodeId": "user-a", "targetNodeId": "join"},
 					{"id": "e7", "sourceNodeId": "user-b", "targetNodeId": "join"},
@@ -174,8 +174,8 @@ func TestValidator_TableDriven(t *testing.T) {
 				"nodes": []map[string]any{
 					{"id": "start", "type": "start"},
 					{"id": "fork", "type": "parallel"},
-					{"id": "user-a", "type": "user", "properties": map[string]interface{}{"name": "审批A"}},
-					{"id": "user-b", "type": "user", "properties": map[string]interface{}{"name": "审批B"}},
+					{"id": "user-a", "type": "user", "properties": map[string]any{"name": "审批A"}},
+					{"id": "user-b", "type": "user", "properties": map[string]any{"name": "审批B"}},
 					{"id": "end", "type": "end"},
 				},
 				"edges": []map[string]any{
@@ -196,8 +196,8 @@ func TestValidator_TableDriven(t *testing.T) {
 				"nodes": []map[string]any{
 					{"id": "start", "type": "start"},
 					{"id": "fork", "type": "parallel"},
-					{"id": "user-a", "type": "user", "properties": map[string]interface{}{"name": "分支1"}},
-					{"id": "user-b", "type": "user", "properties": map[string]interface{}{"name": "分支2"}},
+					{"id": "user-a", "type": "user", "properties": map[string]any{"name": "分支1"}},
+					{"id": "user-b", "type": "user", "properties": map[string]any{"name": "分支2"}},
 					{"id": "join-a", "type": "parallel"},
 					{"id": "join-b", "type": "parallel"},
 					{"id": "end", "type": "end"},
@@ -272,7 +272,7 @@ func TestValidator_TableDriven(t *testing.T) {
 			flow: map[string]any{
 				"nodes": []map[string]any{
 					{"id": "n1", "type": "start"},
-					{"id": "n2", "type": "user", "properties": map[string]interface{}{"name": "审批节点"}},
+					{"id": "n2", "type": "user", "properties": map[string]any{"name": "审批节点"}},
 					{"id": "n3", "type": "end"},
 				},
 				"edges": []map[string]any{
@@ -290,7 +290,7 @@ func TestValidator_TableDriven(t *testing.T) {
 			flow: map[string]any{
 				"nodes": []map[string]any{
 					{"id": "n1", "type": "start"},
-					{"id": "n2", "type": "user", "properties": map[string]interface{}{"name": "审批节点"}},
+					{"id": "n2", "type": "user", "properties": map[string]any{"name": "审批节点"}},
 					{"id": "n3", "type": "end"},
 				},
 				"edges": []map[string]any{
@@ -306,7 +306,7 @@ func TestValidator_TableDriven(t *testing.T) {
 			name: "边界规则: 缺少开始节点报错",
 			flow: map[string]any{
 				"nodes": []map[string]any{
-					{"id": "n2", "type": "user", "properties": map[string]interface{}{"name": "审批"}},
+					{"id": "n2", "type": "user", "properties": map[string]any{"name": "审批"}},
 					{"id": "n3", "type": "end"},
 				},
 				"edges": []map[string]any{
@@ -339,7 +339,7 @@ func TestValidator_TableDriven(t *testing.T) {
 			flow: map[string]any{
 				"nodes": []map[string]any{
 					{"id": "start", "type": "start"},
-					{"id": "user", "type": "user", "properties": map[string]interface{}{"name": "审批"}},
+					{"id": "user", "type": "user", "properties": map[string]any{"name": "审批"}},
 					{"id": "end", "type": "end"},
 				},
 				"edges": []map[string]any{
@@ -357,7 +357,7 @@ func TestValidator_TableDriven(t *testing.T) {
 			flow: map[string]any{
 				"nodes": []map[string]any{
 					{"id": "start", "type": "start"},
-					{"id": "user", "type": "user", "properties": map[string]interface{}{"name": "审批"}},
+					{"id": "user", "type": "user", "properties": map[string]any{"name": "审批"}},
 				},
 				"edges": []map[string]any{
 					{"id": "e1", "sourceNodeId": "start", "targetNodeId": "user"},
@@ -373,7 +373,7 @@ func TestValidator_TableDriven(t *testing.T) {
 				"nodes": []map[string]any{
 					{"id": "start", "type": "start"},
 					{"id": "end-1", "type": "end"},
-					{"id": "user-extra", "type": "user", "properties": map[string]interface{}{"name": "多余审批"}},
+					{"id": "user-extra", "type": "user", "properties": map[string]any{"name": "多余审批"}},
 					{"id": "end-2", "type": "end"},
 				},
 				"edges": []map[string]any{
@@ -391,8 +391,8 @@ func TestValidator_TableDriven(t *testing.T) {
 			flow: map[string]any{
 				"nodes": []map[string]any{
 					{"id": "start", "type": "start"},
-					{"id": "userA", "type": "user", "properties": map[string]interface{}{"name": "节点A"}},
-					{"id": "userB", "type": "user", "properties": map[string]interface{}{"name": "节点B"}},
+					{"id": "userA", "type": "user", "properties": map[string]any{"name": "节点A"}},
+					{"id": "userB", "type": "user", "properties": map[string]any{"name": "节点B"}},
 					{"id": "end", "type": "end"},
 				},
 				"edges": []map[string]any{
@@ -411,8 +411,8 @@ func TestValidator_TableDriven(t *testing.T) {
 			flow: map[string]any{
 				"nodes": []map[string]any{
 					{"id": "start", "type": "start"},
-					{"id": "user-main", "type": "user", "properties": map[string]interface{}{"name": "主线审批"}},
-					{"id": "user-island", "type": "user", "properties": map[string]interface{}{"name": "孤岛节点"}},
+					{"id": "user-main", "type": "user", "properties": map[string]any{"name": "主线审批"}},
+					{"id": "user-island", "type": "user", "properties": map[string]any{"name": "孤岛节点"}},
 					{"id": "end", "type": "end"},
 				},
 				"edges": []map[string]any{
@@ -431,8 +431,8 @@ func TestValidator_TableDriven(t *testing.T) {
 				"nodes": []map[string]any{
 					{"id": "start", "type": "start"},
 					{"id": "fork", "type": "parallel"},
-					{"id": "user-ok", "type": "user", "properties": map[string]interface{}{"name": "正常审批"}},
-					{"id": "user-dead", "type": "user", "properties": map[string]interface{}{"name": "断头审批"}},
+					{"id": "user-ok", "type": "user", "properties": map[string]any{"name": "正常审批"}},
+					{"id": "user-dead", "type": "user", "properties": map[string]any{"name": "断头审批"}},
 					{"id": "join", "type": "parallel"},
 					{"id": "end", "type": "end"},
 				},
@@ -455,15 +455,15 @@ func TestValidator_TableDriven(t *testing.T) {
 				"nodes": []map[string]any{
 					{"id": "start", "type": "start"},
 					{"id": "cond", "type": "condition"},
-					{"id": "user-a", "type": "user", "properties": map[string]interface{}{"name": "分支A"}},
-					{"id": "user-b", "type": "user", "properties": map[string]interface{}{"name": "分支B"}},
+					{"id": "user-a", "type": "user", "properties": map[string]any{"name": "分支A"}},
+					{"id": "user-b", "type": "user", "properties": map[string]any{"name": "分支B"}},
 					{"id": "join", "type": "parallel"},
 					{"id": "end", "type": "end"},
 				},
 				"edges": []map[string]any{
 					{"id": "e1", "sourceNodeId": "start", "targetNodeId": "cond"},
-					{"id": "e2", "sourceNodeId": "cond", "targetNodeId": "user-a", "properties": map[string]interface{}{"expression": "$env = 'a'"}},
-					{"id": "e3", "sourceNodeId": "cond", "targetNodeId": "user-b", "properties": map[string]interface{}{"expression": "$env = 'b'"}},
+					{"id": "e2", "sourceNodeId": "cond", "targetNodeId": "user-a", "properties": map[string]any{"expression": "$env = 'a'"}},
+					{"id": "e3", "sourceNodeId": "cond", "targetNodeId": "user-b", "properties": map[string]any{"expression": "$env = 'b'"}},
 					{"id": "e4", "sourceNodeId": "user-a", "targetNodeId": "join"},
 					{"id": "e5", "sourceNodeId": "user-b", "targetNodeId": "join"},
 					{"id": "e6", "sourceNodeId": "join", "targetNodeId": "end"},
@@ -479,8 +479,8 @@ func TestValidator_TableDriven(t *testing.T) {
 				"nodes": []map[string]any{
 					{"id": "start", "type": "start"},
 					{"id": "sel", "type": "selective"},
-					{"id": "user-a", "type": "user", "properties": map[string]interface{}{"name": "审批1"}},
-					{"id": "user-b", "type": "user", "properties": map[string]interface{}{"name": "审批2"}},
+					{"id": "user-a", "type": "user", "properties": map[string]any{"name": "审批1"}},
+					{"id": "user-b", "type": "user", "properties": map[string]any{"name": "审批2"}},
 					{"id": "join", "type": "parallel"},
 					{"id": "end", "type": "end"},
 				},
@@ -504,13 +504,13 @@ func TestValidator_TableDriven(t *testing.T) {
 					{"id": "start", "type": "start"},
 					{"id": "sel", "type": "selective"},
 					{"id": "cond", "type": "condition"},
-					{"id": "user", "type": "user", "properties": map[string]interface{}{"name": "审批"}},
+					{"id": "user", "type": "user", "properties": map[string]any{"name": "审批"}},
 					{"id": "end", "type": "end"},
 				},
 				"edges": []map[string]any{
 					{"id": "e1", "sourceNodeId": "start", "targetNodeId": "sel"},
 					{"id": "e2", "sourceNodeId": "sel", "targetNodeId": "cond"},
-					{"id": "e3", "sourceNodeId": "cond", "targetNodeId": "user", "properties": map[string]interface{}{"expression": "$x=1"}},
+					{"id": "e3", "sourceNodeId": "cond", "targetNodeId": "user", "properties": map[string]any{"expression": "$x=1"}},
 					{"id": "e4", "sourceNodeId": "user", "targetNodeId": "end"},
 				},
 			},
@@ -526,11 +526,11 @@ func TestValidator_TableDriven(t *testing.T) {
 			flow: map[string]any{
 				"nodes": []map[string]any{
 					{"id": "start", "type": "start"},
-					{"id": "sel", "type": "selective", "properties": map[string]interface{}{"name": "条件网关"}},
-					{"id": "cond-1", "type": "condition", "properties": map[string]interface{}{"name": "分支1"}},
-					{"id": "cond-2", "type": "condition", "properties": map[string]interface{}{"name": "分支2"}},
-					{"id": "user-1", "type": "user", "properties": map[string]interface{}{"name": "审批1"}},
-					{"id": "user-2", "type": "user", "properties": map[string]interface{}{"name": "审批2"}},
+					{"id": "sel", "type": "selective", "properties": map[string]any{"name": "条件网关"}},
+					{"id": "cond-1", "type": "condition", "properties": map[string]any{"name": "分支1"}},
+					{"id": "cond-2", "type": "condition", "properties": map[string]any{"name": "分支2"}},
+					{"id": "user-1", "type": "user", "properties": map[string]any{"name": "审批1"}},
+					{"id": "user-2", "type": "user", "properties": map[string]any{"name": "审批2"}},
 					{"id": "join", "type": "parallel"},
 					{"id": "end", "type": "end"},
 				},
@@ -538,8 +538,8 @@ func TestValidator_TableDriven(t *testing.T) {
 					{"id": "e1", "sourceNodeId": "start", "targetNodeId": "sel"},
 					{"id": "e2", "sourceNodeId": "sel", "targetNodeId": "cond-1"},
 					{"id": "e3", "sourceNodeId": "sel", "targetNodeId": "cond-2"},
-					{"id": "e4", "sourceNodeId": "cond-1", "targetNodeId": "user-1", "properties": map[string]interface{}{"expression": "$env == 'prod'"}},
-					{"id": "e5", "sourceNodeId": "cond-2", "targetNodeId": "user-2", "properties": map[string]interface{}{"expression": "$env == 'prod'"}},
+					{"id": "e4", "sourceNodeId": "cond-1", "targetNodeId": "user-1", "properties": map[string]any{"expression": "$env == 'prod'"}},
+					{"id": "e5", "sourceNodeId": "cond-2", "targetNodeId": "user-2", "properties": map[string]any{"expression": "$env == 'prod'"}},
 					{"id": "e6", "sourceNodeId": "user-1", "targetNodeId": "join"},
 					{"id": "e7", "sourceNodeId": "user-2", "targetNodeId": "join"},
 					{"id": "e8", "sourceNodeId": "join", "targetNodeId": "end"},
@@ -557,8 +557,8 @@ func TestValidator_TableDriven(t *testing.T) {
 					{"id": "sel", "type": "selective"},
 					{"id": "cond-1", "type": "condition"},
 					{"id": "cond-2", "type": "condition"},
-					{"id": "user-1", "type": "user", "properties": map[string]interface{}{"name": "审批1"}},
-					{"id": "user-2", "type": "user", "properties": map[string]interface{}{"name": "审批2"}},
+					{"id": "user-1", "type": "user", "properties": map[string]any{"name": "审批1"}},
+					{"id": "user-2", "type": "user", "properties": map[string]any{"name": "审批2"}},
 					{"id": "join", "type": "parallel"},
 					{"id": "end", "type": "end"},
 				},
@@ -566,8 +566,8 @@ func TestValidator_TableDriven(t *testing.T) {
 					{"id": "e1", "sourceNodeId": "start", "targetNodeId": "sel"},
 					{"id": "e2", "sourceNodeId": "sel", "targetNodeId": "cond-1"},
 					{"id": "e3", "sourceNodeId": "sel", "targetNodeId": "cond-2"},
-					{"id": "e4", "sourceNodeId": "cond-1", "targetNodeId": "user-1", "properties": map[string]interface{}{"expression": "$env == 'prod'"}},
-					{"id": "e5", "sourceNodeId": "cond-2", "targetNodeId": "user-2", "properties": map[string]interface{}{"expression": "  $env   ==   'prod'  "}},
+					{"id": "e4", "sourceNodeId": "cond-1", "targetNodeId": "user-1", "properties": map[string]any{"expression": "$env == 'prod'"}},
+					{"id": "e5", "sourceNodeId": "cond-2", "targetNodeId": "user-2", "properties": map[string]any{"expression": "  $env   ==   'prod'  "}},
 					{"id": "e6", "sourceNodeId": "user-1", "targetNodeId": "join"},
 					{"id": "e7", "sourceNodeId": "user-2", "targetNodeId": "join"},
 					{"id": "e8", "sourceNodeId": "join", "targetNodeId": "end"},
@@ -588,8 +588,8 @@ func TestValidator_TableDriven(t *testing.T) {
 				},
 				"edges": []map[string]any{
 					{"id": "e1", "sourceNodeId": "start", "targetNodeId": "cond"},
-					{"id": "e2", "sourceNodeId": "cond", "targetNodeId": "end-1", "properties": map[string]interface{}{"expression": "$score > 60"}},
-					{"id": "e3", "sourceNodeId": "cond", "targetNodeId": "end-2", "properties": map[string]interface{}{"expression": "$score > 60"}},
+					{"id": "e2", "sourceNodeId": "cond", "targetNodeId": "end-1", "properties": map[string]any{"expression": "$score > 60"}},
+					{"id": "e3", "sourceNodeId": "cond", "targetNodeId": "end-2", "properties": map[string]any{"expression": "$score > 60"}},
 				},
 			},
 

@@ -229,7 +229,7 @@ func TestStorage_ListPendingTasks_OrderStableAcrossCalls(t *testing.T) {
 	seedPendingTaskFixture(t, s)
 
 	want := []string{"t7", "t6", "t4", "t3", "t2", "t1"}
-	for i := 0; i < 20; i++ {
+	for range 20 {
 		got, _, err := s.ListPendingTasks(ctx, model.PendingTaskQuery{})
 		require.NoError(t, err)
 		assert.Equal(t, want, lo.Map(got, func(item *model.Task, _ int) string { return item.ID }))

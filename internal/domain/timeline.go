@@ -14,7 +14,7 @@ type TaskRecord struct {
 	Status       int         // 审批裁决状态（0: 待办, 1: 通过, 2: 驳回）
 	Comment      string      // 审批意见或流转批注
 	IsFinished   int         // 任务是否已物理办结（0: 否, 1: 是）
-	FinishedTime interface{} // 审批完结时间快照
+	FinishedTime any         // 审批完结时间快照
 	FormValues   []FormValue // 当前节点填写的动态表单数据快照
 }
 

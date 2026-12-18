@@ -48,18 +48,16 @@ func (s *ChatTestSuite) TearDownTest() {
 func (s *ChatTestSuite) TestSend_ExistingGroup() {
 	ctx := context.Background()
 	info := strategy.Info{
-		FlowContext: strategy.FlowContext{
-			InstID: 501,
-			CurrentNode: &strategy.CurrentNode{
-				NodeID: "chat_node_1",
-			},
-			Ticket: domain.Ticket{
-				Id:      2001,
-				Provide: domain.SYSTEM,
-				Data: map[string]interface{}{
-					"app_name": "TestApp",
-					"project":  "ECEDB",
-				},
+		InstID: 501,
+		CurrentNode: &strategy.CurrentNode{
+			NodeID: "chat_node_1",
+		},
+		Ticket: domain.Ticket{
+			Id:      2001,
+			Provide: domain.SYSTEM,
+			Data: map[string]any{
+				"app_name": "TestApp",
+				"project":  "ECEDB",
 			},
 		},
 	}
@@ -142,16 +140,14 @@ func (s *ChatTestSuite) TestSend_ExistingGroup() {
 func (s *ChatTestSuite) TestSend_CreateGroup_ReuseExisting() {
 	ctx := context.Background()
 	info := strategy.Info{
-		FlowContext: strategy.FlowContext{
-			InstID: 601,
-			CurrentNode: &strategy.CurrentNode{
-				NodeID: "chat_node_create",
-			},
-			Ticket: domain.Ticket{
-				Id:       2002,
-				TenantID: 2,
-				Provide:  domain.SYSTEM,
-			},
+		InstID: 601,
+		CurrentNode: &strategy.CurrentNode{
+			NodeID: "chat_node_create",
+		},
+		Ticket: domain.Ticket{
+			Id:       2002,
+			TenantID: 2,
+			Provide:  domain.SYSTEM,
 		},
 	}
 

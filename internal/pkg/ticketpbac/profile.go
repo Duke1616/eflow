@@ -170,7 +170,7 @@ func expandMembership(values []any, fragment string) pbacgorm.Expression {
 	args := make([]any, 0, len(values)*placeholderCount)
 	for _, value := range values {
 		clauses = append(clauses, fragment)
-		for i := 0; i < placeholderCount; i++ {
+		for range placeholderCount {
 			args = append(args, value)
 		}
 	}

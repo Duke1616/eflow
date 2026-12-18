@@ -446,7 +446,7 @@ func (h *Handler) getUid(ctx *ginx.Context) (int64, error) {
 // validateRules 写入期拦截会让通知渲染 panic 的表单配置。
 // 解析失败也一并拒绝：通知侧 getRules 同样走 ParseRules 且直接返回错误，
 // 存进去只会把失败推迟到发卡片的时刻。
-func validateRules(rulesData []map[string]interface{}) error {
+func validateRules(rulesData []map[string]any) error {
 	if len(rulesData) == 0 {
 		return nil
 	}
@@ -458,7 +458,7 @@ func validateRules(rulesData []map[string]interface{}) error {
 }
 
 func (h *Handler) toDomain(req CreateTemplateReq) (domain.Template, error) {
-	var rulesData []map[string]interface{}
+	var rulesData []map[string]any
 	if req.Rules != "" {
 		if err := json.Unmarshal([]byte(req.Rules), &rulesData); err != nil {
 			return domain.Template{}, err
@@ -467,14 +467,14 @@ func (h *Handler) toDomain(req CreateTemplateReq) (domain.Template, error) {
 	if err := validateRules(rulesData); err != nil {
 		return domain.Template{}, err
 	}
-	var optionsData map[string]interface{}
+	var optionsData map[string]any
 	if req.Options != "" {
 		if err := json.Unmarshal([]byte(req.Options), &optionsData); err != nil {
 			return domain.Template{}, err
 		}
 	}
 
-	rules := lo.Map(rulesData, func(src map[string]interface{}, _ int) domain.Rule {
+	rules := lo.Map(rulesData, func(src map[string]any, _ int) domain.Rule {
 		return domain.Rule(src)
 	})
 
@@ -513,7 +513,7 @@ func (h *Handler) toTemplateVo(req domain.Template) Template {
 }
 
 func (h *Handler) toTemplateJsonVo(req domain.Template) TemplateJson {
-	rules := lo.Map(req.Rules, func(src domain.Rule, _ int) map[string]interface{} {
+	rules := lo.Map(req.Rules, func(src domain.Rule, _ int) map[string]any {
 		return src
 	})
 
@@ -546,7 +546,7 @@ func (h *Handler) toTemplateListItemVo(req domain.Template) TemplateListItem {
 }
 
 func (h *Handler) toUpdateDomain(req UpdateTemplateReq) (domain.Template, error) {
-	var rulesData []map[string]interface{}
+	var rulesData []map[string]any
 	if req.Rules != "" {
 		if err := json.Unmarshal([]byte(req.Rules), &rulesData); err != nil {
 			return domain.Template{}, err
@@ -555,14 +555,14 @@ func (h *Handler) toUpdateDomain(req UpdateTemplateReq) (domain.Template, error)
 	if err := validateRules(rulesData); err != nil {
 		return domain.Template{}, err
 	}
-	var optionsData map[string]interface{}
+	var optionsData map[string]any
 	if req.Options != "" {
 		if err := json.Unmarshal([]byte(req.Options), &optionsData); err != nil {
 			return domain.Template{}, err
 		}
 	}
 
-	rules := lo.Map(rulesData, func(src map[string]interface{}, _ int) domain.Rule {
+	rules := lo.Map(rulesData, func(src map[string]any, _ int) domain.Rule {
 		return src
 	})
 

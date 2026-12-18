@@ -74,11 +74,11 @@ func TestApplyStepDecision_LongAutoChainWithinLimitStillFinishes(t *testing.T) {
 	// 合法长链不得被护栏误伤：30 个抄送节点串行穿透远低于上限
 	b := NewProcess("long_chain", "长自动链").Start("s", "发起")
 	const chainLen = 30
-	for i := 0; i < chainLen; i++ {
+	for i := range chainLen {
 		b = b.CarbonCopy(fmt.Sprintf("cc%02d", i), fmt.Sprintf("抄送%d", i), "alice")
 	}
 	b = b.End("e", "办结").Edge("s", "cc00")
-	for i := 0; i < chainLen-1; i++ {
+	for i := range chainLen - 1 {
 		b = b.Edge(fmt.Sprintf("cc%02d", i), fmt.Sprintf("cc%02d", i+1))
 	}
 	def := b.Edge(fmt.Sprintf("cc%02d", chainLen-1), "e").Build()
@@ -96,7 +96,7 @@ func TestApplyStepDecision_ChainBeyondLimitFailsFast(t *testing.T) {
 
 	chainLen := maxPenetrationDepth + 5
 	b := NewProcess("over_limit", "超限长链").Start("s", "发起")
-	for i := 0; i < chainLen; i++ {
+	for i := range chainLen {
 		b = b.CarbonCopy(fmt.Sprintf("cc%03d", i), fmt.Sprintf("抄送%d", i), "alice")
 	}
 	b = b.End("e", "办结").Edge("s", "cc000")

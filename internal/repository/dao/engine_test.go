@@ -38,7 +38,7 @@ type sqlRecorder struct {
 	stmts []string
 }
 
-func (r *sqlRecorder) Printf(format string, args ...interface{}) {
+func (r *sqlRecorder) Printf(format string, args ...any) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.stmts = append(r.stmts, fmt.Sprintf(format, args...))

@@ -31,7 +31,7 @@ func TestSnowflakeIDGenerator_ConcurrentUniqueness(t *testing.T) {
 	)
 
 	wg.Add(count)
-	for i := 0; i < count; i++ {
+	for i := range count {
 		go func(idx int) {
 			defer wg.Done()
 			id := gen.GenTaskID("node_test", "tester", 1, idx)

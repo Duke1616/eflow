@@ -48,7 +48,7 @@ func TestTicketService_Pass(t *testing.T) {
 		operator  string
 		isAdmin   bool
 		comment   string
-		extraData map[string]interface{}
+		extraData map[string]any
 		mock      func(ctrl *gomock.Controller) (*repomocks.MockTicketRepository, *enginemocks.MockIEngine, *workflowmocks.MockService)
 		wantErr   error
 	}{
@@ -135,8 +135,8 @@ func TestTicketService_Pass(t *testing.T) {
 							map[string]any{
 								"id":   "node-audit",
 								"type": "user",
-								"properties": map[string]interface{}{
-									"fields": []interface{}{},
+								"properties": map[string]any{
+									"fields": []any{},
 								},
 							},
 						},
@@ -161,7 +161,7 @@ func TestTicketService_Pass(t *testing.T) {
 			operator: "auditor1",
 			isAdmin:  false,
 			comment:  "同意",
-			extraData: map[string]interface{}{
+			extraData: map[string]any{
 				"reason": "",
 			},
 			mock: func(ctrl *gomock.Controller) (*repomocks.MockTicketRepository, *enginemocks.MockIEngine, *workflowmocks.MockService) {
@@ -187,9 +187,9 @@ func TestTicketService_Pass(t *testing.T) {
 							map[string]any{
 								"id":   "node-audit",
 								"type": "user",
-								"properties": map[string]interface{}{
-									"fields": []interface{}{
-										map[string]interface{}{
+								"properties": map[string]any{
+									"fields": []any{
+										map[string]any{
 											"name":     "审批原因",
 											"key":      "reason",
 											"type":     "input",
@@ -213,7 +213,7 @@ func TestTicketService_Pass(t *testing.T) {
 			operator: "admin_user",
 			isAdmin:  true,
 			comment:  "通过",
-			extraData: map[string]interface{}{
+			extraData: map[string]any{
 				"opinion": "审批通过，准予发布",
 			},
 			mock: func(ctrl *gomock.Controller) (*repomocks.MockTicketRepository, *enginemocks.MockIEngine, *workflowmocks.MockService) {
@@ -247,9 +247,9 @@ func TestTicketService_Pass(t *testing.T) {
 							map[string]any{
 								"id":   "node-audit",
 								"type": "user",
-								"properties": map[string]interface{}{
-									"fields": []interface{}{
-										map[string]interface{}{
+								"properties": map[string]any{
+									"fields": []any{
+										map[string]any{
 											"name":     "审核意见",
 											"key":      "opinion",
 											"type":     "input",
@@ -263,7 +263,7 @@ func TestTicketService_Pass(t *testing.T) {
 					},
 				}, nil)
 
-				repo.EXPECT().MergeTicketData(gomock.Any(), int64(888), map[string]interface{}{
+				repo.EXPECT().MergeTicketData(gomock.Any(), int64(888), map[string]any{
 					"审核意见": "审批通过，准予发布",
 				}).Return(nil)
 
@@ -281,7 +281,7 @@ func TestTicketService_Pass(t *testing.T) {
 					TaskId:     domain.NewID("104"),
 					Operator:   "admin_user",
 					Comment:    "通过",
-					Variables:  map[string]interface{}{"审核意见": "审批通过，准予发布"},
+					Variables:  map[string]any{"审核意见": "审批通过，准予发布"},
 				}).Return(nil)
 
 				return repo, dispatcher, wfSvc
@@ -295,7 +295,7 @@ func TestTicketService_Pass(t *testing.T) {
 			operator: "flowx_auditor",
 			isAdmin:  false,
 			comment:  "flowx 审批通过",
-			extraData: map[string]interface{}{
+			extraData: map[string]any{
 				"opinion": "同意",
 			},
 			mock: func(ctrl *gomock.Controller) (*repomocks.MockTicketRepository, *enginemocks.MockIEngine, *workflowmocks.MockService) {
@@ -322,9 +322,9 @@ func TestTicketService_Pass(t *testing.T) {
 							map[string]any{
 								"id":   "node-audit",
 								"type": "user",
-								"properties": map[string]interface{}{
-									"fields": []interface{}{
-										map[string]interface{}{
+								"properties": map[string]any{
+									"fields": []any{
+										map[string]any{
 											"name":     "审核意见",
 											"key":      "opinion",
 											"type":     "input",
@@ -338,7 +338,7 @@ func TestTicketService_Pass(t *testing.T) {
 					},
 				}, nil)
 
-				repo.EXPECT().MergeTicketData(gomock.Any(), int64(999), map[string]interface{}{
+				repo.EXPECT().MergeTicketData(gomock.Any(), int64(999), map[string]any{
 					"审核意见": "同意",
 				}).Return(nil)
 
@@ -356,7 +356,7 @@ func TestTicketService_Pass(t *testing.T) {
 					TaskId:     domain.NewID("task_flowx_999"),
 					Operator:   "flowx_auditor",
 					Comment:    "flowx 审批通过",
-					Variables:  map[string]interface{}{"审核意见": "同意"},
+					Variables:  map[string]any{"审核意见": "同意"},
 				}).Return(nil)
 
 				return repo, dispatcher, wfSvc
@@ -805,9 +805,9 @@ func TestTicketService_GetTaskFormConfig(t *testing.T) {
 							map[string]any{
 								"id":   "node-audit",
 								"type": "user",
-								"properties": map[string]interface{}{
-									"fields": []interface{}{
-										map[string]interface{}{
+								"properties": map[string]any{
+									"fields": []any{
+										map[string]any{
 											"name":     "服务器IP",
 											"key":      "server_ip",
 											"type":     "input",
@@ -851,9 +851,9 @@ func TestTicketService_GetTaskFormConfig(t *testing.T) {
 							map[string]any{
 								"id":   "node-algo",
 								"type": "user",
-								"properties": map[string]interface{}{
-									"fields": []interface{}{
-										map[string]interface{}{
+								"properties": map[string]any{
+									"fields": []any{
+										map[string]any{
 											"name":     "算法 ID",
 											"key":      "algo_ci_id",
 											"type":     "input",

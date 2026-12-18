@@ -168,7 +168,7 @@ func TestProcessDefinition_ValidateAcyclicLongChain(t *testing.T) {
 	nodes := []NodeSpec{startNode("s")}
 	edges := [][2]string{}
 	prev := "s"
-	for i := 0; i < chainLen; i++ {
+	for i := range chainLen {
 		id := fmt.Sprintf("cc%03d", i)
 		nodes = append(nodes, NodeSpec{ID: id, Name: id, Type: NodeCarbonCopy})
 		edges = append(edges, [2]string{prev, id})
@@ -191,7 +191,7 @@ func TestProcessDefinition_CyclePathDeterministic(t *testing.T) {
 
 	first := def.Validate()
 	require.Error(t, first)
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		require.Equal(t, first.Error(), def.Validate().Error(), "第 %d 次报错路径漂移", i)
 	}
 }

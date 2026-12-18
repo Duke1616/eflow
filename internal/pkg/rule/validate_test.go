@@ -59,7 +59,7 @@ func TestValidateOptionValues(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
-			var rulesData []map[string]interface{}
+			var rulesData []map[string]any
 			require.NoError(t, json.Unmarshal([]byte(testCase.rules), &rulesData))
 
 			rules, err := ParseRules(rulesData)
@@ -69,13 +69,13 @@ func TestValidateOptionValues(t *testing.T) {
 			if testCase.wantErr == "" {
 				require.NoError(t, err)
 				require.NotPanics(t, func() {
-					GetFields(rules, SystemProvide, map[string]interface{}{})
+					GetFields(rules, SystemProvide, map[string]any{})
 				})
 				return
 			}
 			require.ErrorContains(t, err, testCase.wantErr)
 			require.Panics(t, func() {
-				GetFields(rules, SystemProvide, map[string]interface{}{})
+				GetFields(rules, SystemProvide, map[string]any{})
 			})
 		})
 	}

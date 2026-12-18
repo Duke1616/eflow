@@ -12,21 +12,21 @@ import (
 
 // Workflow 工作流流程定义实体
 type Workflow struct {
-	Id           int64                     `gorm:"primaryKey;column:id;type:bigint;autoIncrement;comment:'流程设计定义唯一自增ID'"`
-	TenantID     int64                     `gorm:"column:tenant_id;type:bigint;not null;index;comment:'多租户隔离标识'"`
-	TemplateId   int64                     `gorm:"column:template_id;type:bigint;not null;index;comment:'绑定挂载的工单模板ID'"`
-	Name         string                    `gorm:"column:name;type:varchar(128);not null;comment:'流程设计器展示名称'"`
-	Icon         string                    `gorm:"column:icon;type:varchar(256);comment:'流程设计器图标'"`
-	Owner        string                    `gorm:"column:owner;type:varchar(128);comment:'流程设计所有者/管理员'"`
-	Desc         string                    `gorm:"column:desc;type:text;comment:'流程说明描述'"`
-	ProcessId    int                              `gorm:"column:process_id;type:int;comment:'关联工作流引擎部署的流程模型ID'"`
-	EngineType   string                           `gorm:"column:engine_type;type:varchar(32);not null;default:'easy-workflow';comment:'工作流引擎类型(easy-workflow/flowx)'"`
+	Id           int64                             `gorm:"primaryKey;column:id;type:bigint;autoIncrement;comment:'流程设计定义唯一自增ID'"`
+	TenantID     int64                             `gorm:"column:tenant_id;type:bigint;not null;index;comment:'多租户隔离标识'"`
+	TemplateId   int64                             `gorm:"column:template_id;type:bigint;not null;index;comment:'绑定挂载的工单模板ID'"`
+	Name         string                            `gorm:"column:name;type:varchar(128);not null;comment:'流程设计器展示名称'"`
+	Icon         string                            `gorm:"column:icon;type:varchar(256);comment:'流程设计器图标'"`
+	Owner        string                            `gorm:"column:owner;type:varchar(128);comment:'流程设计所有者/管理员'"`
+	Desc         string                            `gorm:"column:desc;type:text;comment:'流程说明描述'"`
+	ProcessId    int                               `gorm:"column:process_id;type:int;comment:'关联工作流引擎部署的流程模型ID'"`
+	EngineType   string                            `gorm:"column:engine_type;type:varchar(32);not null;default:'easy-workflow';comment:'工作流引擎类型(easy-workflow/flowx)'"`
 	FlowData     sqlx.JsonField[domain.CanvasData] `gorm:"column:flow_data;type:json;comment:'图形化流程拓扑节点关系json'"`
 	FlowPolicy   sqlx.JsonField[domain.FlowPolicy] `gorm:"column:flow_policy;type:json;comment:'流程审批与流转治理策略配置'"`
-	IsNotify     bool                             `gorm:"column:is_notify;type:tinyint(1);default:0;comment:'流程审批流转时是否触发发送通知'"`
-	NotifyMethod uint8                     `gorm:"column:notify_method;type:tinyint unsigned;comment:'流程通知首选投递渠道类型'"`
-	Ctime        int64                     `gorm:"column:ctime;type:bigint;comment:'创建时间(毫秒)'"`
-	Utime        int64                     `gorm:"column:utime;type:bigint;comment:'修改时间(毫秒)'"`
+	IsNotify     bool                              `gorm:"column:is_notify;type:tinyint(1);default:0;comment:'流程审批流转时是否触发发送通知'"`
+	NotifyMethod uint8                             `gorm:"column:notify_method;type:tinyint unsigned;comment:'流程通知首选投递渠道类型'"`
+	Ctime        int64                             `gorm:"column:ctime;type:bigint;comment:'创建时间(毫秒)'"`
+	Utime        int64                             `gorm:"column:utime;type:bigint;comment:'修改时间(毫秒)'"`
 }
 
 // TableName 指定物理表名
@@ -135,7 +135,7 @@ func (g *gormWorkflowDAO) Count(ctx context.Context) (int64, error) {
 }
 
 func (g *gormWorkflowDAO) UpdateWorkflow(ctx context.Context, w Workflow) (int64, error) {
-	updates := map[string]interface{}{
+	updates := map[string]any{
 		"name":          w.Name,
 		"desc":          w.Desc,
 		"owner":         w.Owner,
@@ -154,7 +154,7 @@ func (g *gormWorkflowDAO) UpdateWorkflow(ctx context.Context, w Workflow) (int64
 }
 
 func (g *gormWorkflowDAO) UpdateProcessId(ctx context.Context, id int64, processId int) error {
-	updates := map[string]interface{}{
+	updates := map[string]any{
 		"process_id": processId,
 		"utime":      time.Now().UnixMilli(),
 	}

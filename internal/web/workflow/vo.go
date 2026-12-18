@@ -105,8 +105,8 @@ type Workflow struct {
 
 // LogicFlow 前端 LogicFlow 画布对应的 Edge 与 Node 数据列表封装
 type LogicFlow struct {
-	Edges []map[string]interface{} `json:"edges,omitempty"` // 线关系集合
-	Nodes []map[string]interface{} `json:"nodes,omitempty"` // 节点属性集合
+	Edges []map[string]any `json:"edges,omitempty"` // 线关系集合
+	Nodes []map[string]any `json:"nodes,omitempty"` // 节点属性集合
 }
 
 // RetrieveWorkflows 分页拉取列表结果承载 VO

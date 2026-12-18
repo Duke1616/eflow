@@ -8,7 +8,7 @@ import (
 )
 
 // Hash 对传入的对象进行 JSON 序列化并计算其 SHA1 哈希值，返回十六进制字符串
-func Hash(x interface{}) string {
+func Hash(x any) string {
 	hash := sha1.New()
 	b, err := json.Marshal(x)
 	if err != nil {

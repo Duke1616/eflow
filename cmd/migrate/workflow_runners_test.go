@@ -24,7 +24,7 @@ func (s stubRunnerCatalog) ListByCodebookID(ctx context.Context, codebookID int6
 	return s.list(ctx, codebookID)
 }
 
-func legacyWorkflowRecord(properties map[string]interface{}) []flowRecord {
+func legacyWorkflowRecord(properties map[string]any) []flowRecord {
 	return []flowRecord{{
 		table: "workflow", id: 7, tenantID: 3,
 		flowData: domain.CanvasData{"nodes": []any{
@@ -34,7 +34,7 @@ func legacyWorkflowRecord(properties map[string]interface{}) []flowRecord {
 }
 
 func TestPlanWorkflowRunnerUpdatesResolvesLegacyDefault(t *testing.T) {
-	properties := map[string]interface{}{"codebook_id": float64(12), "tag": " linux "}
+	properties := map[string]any{"codebook_id": float64(12), "tag": " linux "}
 	catalog := stubRunnerCatalog{list: func(ctx context.Context, codebookID int64) ([]etaskclient.Runner, error) {
 		require.Equal(t, int64(3), ctxutil.GetTenantID(ctx).Int64())
 		require.Equal(t, int64(12), codebookID)
@@ -55,7 +55,7 @@ func TestPlanWorkflowRunnerUpdatesResolvesLegacyDefault(t *testing.T) {
 }
 
 func TestPlanWorkflowRunnerUpdatesChoosesLowestMatchingRunner(t *testing.T) {
-	properties := map[string]interface{}{"codebook_id": 12, "tag": "prod"}
+	properties := map[string]any{"codebook_id": 12, "tag": "prod"}
 	catalog := stubRunnerCatalog{list: func(context.Context, int64) ([]etaskclient.Runner, error) {
 		return []etaskclient.Runner{
 			{ID: 9, Name: "later", ProgramKind: "INLINE", Tags: []string{"prod"}},
@@ -77,7 +77,7 @@ func TestPlanWorkflowRunnerUpdatesChoosesLowestMatchingRunner(t *testing.T) {
 }
 
 func TestPlanWorkflowRunnerUpdatesKeepsExistingDefault(t *testing.T) {
-	properties := map[string]interface{}{
+	properties := map[string]any{
 		"codebook_id": 12, "runner_id": float64(8), "tag": "linux", "program_kind": "INLINE",
 	}
 	catalog := stubRunnerCatalog{list: func(context.Context, int64) ([]etaskclient.Runner, error) {
@@ -98,7 +98,7 @@ func TestPlanWorkflowRunnerUpdatesKeepsExistingDefault(t *testing.T) {
 }
 
 func TestPlanWorkflowRunnerUpdatesLeavesAutoWithoutDefault(t *testing.T) {
-	properties := map[string]interface{}{
+	properties := map[string]any{
 		"codebook_id": 12, "codebook_uid": "shell", "tag": "auto", "program_kind": "INLINE",
 	}
 	catalog := stubRunnerCatalog{list: func(context.Context, int64) ([]etaskclient.Runner, error) {
@@ -121,7 +121,7 @@ func TestPlanWorkflowRunnerUpdatesLeavesAutoWithoutDefault(t *testing.T) {
 }
 
 func TestPlanWorkflowRunnerUpdatesCleansInvalidLegacyNode(t *testing.T) {
-	properties := map[string]interface{}{"codebook_uid": "shell", "tag": "deploy_uat"}
+	properties := map[string]any{"codebook_uid": "shell", "tag": "deploy_uat"}
 	catalog := stubRunnerCatalog{list: func(context.Context, int64) ([]etaskclient.Runner, error) {
 		t.Fatal("缺少 codebook_id 时不应查询执行单元列表")
 		return nil, nil
@@ -138,7 +138,7 @@ func TestPlanWorkflowRunnerUpdatesCleansInvalidLegacyNode(t *testing.T) {
 }
 
 func TestPlanWorkflowRunnerUpdatesAbortsOnCatalogFailure(t *testing.T) {
-	properties := map[string]interface{}{"codebook_id": 12, "tag": "linux"}
+	properties := map[string]any{"codebook_id": 12, "tag": "linux"}
 	catalog := stubRunnerCatalog{list: func(context.Context, int64) ([]etaskclient.Runner, error) {
 		return nil, errors.New("etask unavailable")
 	}}

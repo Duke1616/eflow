@@ -11,7 +11,7 @@ import (
 )
 
 // wechatOaData 将工单动态数据反序列化为企微 OA 审批详情模型
-func wechatOaData(data map[string]interface{}) (workwx.OAApprovalDetail, error) {
+func wechatOaData(data map[string]any) (workwx.OAApprovalDetail, error) {
 	wechatOaJson, err := json.Marshal(data)
 	if err != nil {
 		return workwx.OAApprovalDetail{}, fmt.Errorf("序列化企微表单数据失败: %w", err)

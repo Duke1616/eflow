@@ -11,15 +11,15 @@ import (
 
 // TaskForm 审批流步骤中的动态任务快照表单实体
 type TaskForm struct {
-	Id       int64                       `gorm:"primaryKey;column:id;type:bigint;autoIncrement;comment:'任务快照自增ID'"`
-	TenantID int64                       `gorm:"column:tenant_id;type:bigint;not null;index;comment:'多租户隔离标识'"`
-	TicketId int64                       `gorm:"column:ticket_id;type:bigint;not null;index;comment:'关联的工单单据ID'"`
-	TaskId   int64                       `gorm:"column:task_id;type:bigint;not null;index;comment:'关联工作流步骤节点任务ID'"`
-	Name     string                      `gorm:"column:name;type:varchar(128);not null;comment:'快照步骤展现名称'"`
-	Key      string                      `gorm:"column:key;type:varchar(128);not null;index;comment:'快照表单控件唯一Key'"`
-	Type     string                      `gorm:"column:type;type:varchar(64);comment:'表单字段组件渲染类型'"`
-	Value    sqlx.JsonField[interface{}] `gorm:"column:value;type:json;comment:'表单存储的具体数值json'"`
-	Ctime    int64                       `gorm:"column:ctime;type:bigint;comment:'创建快照时间(毫秒)'"`
+	Id       int64               `gorm:"primaryKey;column:id;type:bigint;autoIncrement;comment:'任务快照自增ID'"`
+	TenantID int64               `gorm:"column:tenant_id;type:bigint;not null;index;comment:'多租户隔离标识'"`
+	TicketId int64               `gorm:"column:ticket_id;type:bigint;not null;index;comment:'关联的工单单据ID'"`
+	TaskId   int64               `gorm:"column:task_id;type:bigint;not null;index;comment:'关联工作流步骤节点任务ID'"`
+	Name     string              `gorm:"column:name;type:varchar(128);not null;comment:'快照步骤展现名称'"`
+	Key      string              `gorm:"column:key;type:varchar(128);not null;index;comment:'快照表单控件唯一Key'"`
+	Type     string              `gorm:"column:type;type:varchar(64);comment:'表单字段组件渲染类型'"`
+	Value    sqlx.JsonField[any] `gorm:"column:value;type:json;comment:'表单存储的具体数值json'"`
+	Ctime    int64               `gorm:"column:ctime;type:bigint;comment:'创建快照时间(毫秒)'"`
 }
 
 // TableName 自定义物理数据库表名为 ticket_task_form

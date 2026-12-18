@@ -313,19 +313,17 @@ func (l *FlowxNotificationListener) buildNotificationInfo(
 	}
 	return strategy.Info{
 		NodeName: strategyName,
-		FlowContext: strategy.FlowContext{
-			InstID:   instID,
-			Ticket:   ticket,
-			Workflow: wf,
-			Instance: domain.Instance{
-				ProcInstID: instID,
-				Starter:    ticket.CreateBy,
-			},
-			CurrentNode: &strategy.CurrentNode{
-				NodeID:   nodeID,
-				NodeName: nodeName,
-				UserIDs:  userIDs,
-			},
+		InstID:   instID,
+		Ticket:   ticket,
+		Workflow: wf,
+		Instance: domain.Instance{
+			ProcInstID: instID,
+			Starter:    ticket.CreateBy,
+		},
+		CurrentNode: &strategy.CurrentNode{
+			NodeID:   nodeID,
+			NodeName: nodeName,
+			UserIDs:  userIDs,
 		},
 	}
 }

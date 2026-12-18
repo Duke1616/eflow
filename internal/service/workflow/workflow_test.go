@@ -85,24 +85,24 @@ func TestService_Deploy(t *testing.T) {
 			map[string]any{
 				"id":   "start_1",
 				"type": "start",
-				"properties": map[string]interface{}{
+				"properties": map[string]any{
 					"name": "发起流程",
 				},
 			},
 			map[string]any{
 				"id":   "approval_1",
 				"type": "user",
-				"properties": map[string]interface{}{
+				"properties": map[string]any{
 					"name":      "主管审批",
 					"sign_rule": "all",
 					"rule_type": "appoint",
-					"users":     []interface{}{"user_admin"},
+					"users":     []any{"user_admin"},
 				},
 			},
 			map[string]any{
 				"id":   "end_1",
 				"type": "end",
-				"properties": map[string]interface{}{
+				"properties": map[string]any{
 					"name": "流程结束",
 				},
 			},

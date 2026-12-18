@@ -3,6 +3,7 @@ package memory
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sort"
 	"sync"
 	"time"
@@ -311,9 +312,7 @@ func (m *Storage) snapshotLocked() storageSnapshot {
 		tasks:       make(map[string]*model.Task, len(m.tasks)),
 		instTasks:   make(map[string][]*model.Task, len(m.instTasks)),
 	}
-	for k, v := range m.definitions {
-		snap.definitions[k] = v
-	}
+	maps.Copy(snap.definitions, m.definitions)
 	for k, v := range m.instances {
 		snap.instances[k] = v.Clone()
 	}

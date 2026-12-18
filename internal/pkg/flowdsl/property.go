@@ -190,7 +190,7 @@ type ScheduleSource struct {
 // ScheduleConfig 自动化执行计划
 type ScheduleConfig struct {
 	Type     ScheduleType   `json:"type"`
-	Source   ScheduleSource `json:"source,omitempty"`
+	Source   ScheduleSource `json:"source"`
 	Unit     ScheduleUnit   `json:"unit,omitempty"`
 	Timezone string         `json:"timezone,omitempty"`
 }

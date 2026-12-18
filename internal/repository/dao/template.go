@@ -14,10 +14,10 @@ import (
 )
 
 // Rule 局部定义，使 DAO 彻底解耦 Domain 包依赖，保障物理防腐层洁净度
-type Rule map[string]interface{}
+type Rule map[string]any
 
 // TemplateOptions 局部定义，用于物理层表单扩展选项的无损映射
-type TemplateOptions map[string]interface{}
+type TemplateOptions map[string]any
 
 // ScheduleOverride 是模板调度覆盖的 JSON 持久化结构。
 type ScheduleOverride struct {
@@ -196,8 +196,7 @@ func (g *gormTemplateDAO) CreateTemplate(ctx context.Context, t Template) (int64
 // MySQL 按驱动错误码 1062 精确匹配；本仓 DAO 测试跑在 sqlite 内存库上，该方言无 MySQL 错误码体系，
 // 退化为约束文案判定，避免为了一个判断把 go-sql-driver 提为直接依赖。
 func isDuplicateKeyErr(err error) bool {
-	var myErr *mysql.MySQLError
-	if errors.As(err, &myErr) {
+	if myErr, ok := errors.AsType[*mysql.MySQLError](err); ok {
 		return myErr.Number == 1062
 	}
 	return strings.Contains(err.Error(), "UNIQUE constraint failed")
@@ -243,7 +242,7 @@ func (g *gormTemplateDAO) DeleteTemplate(ctx context.Context, id int64) (int64, 
 }
 
 func (g *gormTemplateDAO) UpdateTemplate(ctx context.Context, t Template) (int64, error) {
-	updates := map[string]interface{}{
+	updates := map[string]any{
 		"name":               t.Name,
 		"workflow_id":        t.WorkflowId,
 		"group_id":           t.GroupId,
@@ -328,7 +327,7 @@ func (g *gormTemplateDAO) CreateGroup(ctx context.Context, group TemplateGroup) 
 }
 
 func (g *gormTemplateDAO) UpdateGroup(ctx context.Context, group TemplateGroup) (int64, error) {
-	updates := map[string]interface{}{
+	updates := map[string]any{
 		"name":  group.Name,
 		"icon":  group.Icon,
 		"utime": time.Now().UnixMilli(),

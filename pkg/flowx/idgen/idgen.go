@@ -43,7 +43,7 @@ type IDGenerator interface {
 // snowflakeIDGenerator 基于雪花算法的高性能轻量 ID 生成器
 // 核心设计：消灭冗长的前端 UUID 与纳秒时间戳拼接，回归紧凑的毫秒+散列+自增位运算组合
 type snowflakeIDGenerator struct {
-	sequence int64
+	sequence atomic.Int64
 }
 
 // NewDefaultIDGenerator 实例化默认轻量化 ID 生成器
@@ -68,7 +68,7 @@ func (g *snowflakeIDGenerator) GenTaskID(nodeID, assignee string, batchCode, seq
 func (g *snowflakeIDGenerator) generateID(bizID int64, key string) int64 {
 	timestamp := time.Now().UnixMilli() - epochMillis
 	hashVal := hashKey(bizID, key)
-	sequence := atomic.AddInt64(&g.sequence, 1) - 1
+	sequence := g.sequence.Add(1) - 1
 
 	return (timestamp&timestampMask)<<timestampShift |
 		(hashVal&hashMask)<<hashShift |

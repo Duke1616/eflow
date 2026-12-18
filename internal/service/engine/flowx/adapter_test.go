@@ -405,7 +405,7 @@ func TestFlowxAdapter_ListTodoTasks_ProcessNameAndSort(t *testing.T) {
 	}
 
 	leaveInstIDs := make([]string, 0, 2)
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		id, err := coreEngine.Start(ctx, flowx.StartReq{Key: "wf_leave", Starter: "employee_wang"})
 		require.NoError(t, err)
 		leaveInstIDs = append(leaveInstIDs, id)

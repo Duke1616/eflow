@@ -42,7 +42,7 @@ type Task struct {
 	Status     TaskStatus `json:"status"`
 	Comment    string     `json:"comment"`
 	CreateTime time.Time  `json:"create_time"`
-	FinishTime time.Time  `json:"finish_time,omitempty"`
+	FinishTime time.Time  `json:"finish_time"`
 }
 
 // NewTask 构建标准任务实体（承载节点+实例+批次绑定关系的骨架，返回领域实体指针）

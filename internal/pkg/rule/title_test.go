@@ -21,7 +21,7 @@ func TestResolveTicketTitle(t *testing.T) {
 				TicketTitle:        "紧急变更：生产库扩容",
 				StarterDisplayName: "张三",
 				TemplateName:       "容器执行权限",
-				TicketData:         map[string]interface{}{"app": "order-svc"},
+				TicketData:         map[string]any{"app": "order-svc"},
 			},
 			want: "紧急变更：生产库扩容",
 		},
@@ -32,7 +32,7 @@ func TestResolveTicketTitle(t *testing.T) {
 				TicketID:           2048,
 				StarterDisplayName: "李四",
 				TemplateName:       "服务发布",
-				TicketData: map[string]interface{}{
+				TicketData: map[string]any{
 					"app": "gateway",
 					"env": "prod",
 				},
@@ -45,7 +45,7 @@ func TestResolveTicketTitle(t *testing.T) {
 			ctx: TitleContext{
 				StarterDisplayName: "王五",
 				TemplateName:       "入网准入",
-				TicketData: map[string]interface{}{
+				TicketData: map[string]any{
 					"starter":  "恶意覆盖",
 					"template": "假模板",
 				},

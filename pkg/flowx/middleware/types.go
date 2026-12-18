@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"slices"
 
 	"github.com/Duke1616/eflow/pkg/mapx"
 )
@@ -37,8 +38,8 @@ type Middleware func(next Handler) Handler
 // Compose 组合多个中间件形成洋葱调用链 (从右往左包裹，执行时从左往右)
 func Compose(mws []Middleware, core Handler) Handler {
 	handler := core
-	for i := len(mws) - 1; i >= 0; i-- {
-		handler = mws[i](handler)
+	for _, mw := range slices.Backward(mws) {
+		handler = mw(handler)
 	}
 	return handler
 }

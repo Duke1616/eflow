@@ -48,15 +48,13 @@ func (s *UserTestSuite) TearDownTest() {
 func (s *UserTestSuite) TestSend_StandardApproval() {
 	ctx := context.Background()
 	info := strategy.Info{
-		FlowContext: strategy.FlowContext{
-			InstID: 101,
-			CurrentNode: &strategy.CurrentNode{
-				NodeID: "audit_node",
-			},
-			Ticket: domain.Ticket{
-				Id:      1001,
-				Provide: domain.SYSTEM,
-			},
+		InstID: 101,
+		CurrentNode: &strategy.CurrentNode{
+			NodeID: "audit_node",
+		},
+		Ticket: domain.Ticket{
+			Id:      1001,
+			Provide: domain.SYSTEM,
 		},
 	}
 
@@ -130,20 +128,18 @@ func (s *UserTestSuite) TestSend_StandardApproval() {
 func (s *UserTestSuite) TestSend_AlertOrder() {
 	ctx := context.Background()
 	info := strategy.Info{
-		FlowContext: strategy.FlowContext{
-			InstID: 102,
-			CurrentNode: &strategy.CurrentNode{
-				NodeID: "alert_node",
-			},
-			Ticket: domain.Ticket{
-				Id:      1002,
-				Provide: domain.ALERT,
-				NotificationConf: domain.NotificationConf{
-					TemplateID: 12345,
-					Channel:    domain.ChannelLarkCard,
-					TemplateParams: map[string]interface{}{
-						"alert_name": "CPU Usage High",
-					},
+		InstID: 102,
+		CurrentNode: &strategy.CurrentNode{
+			NodeID: "alert_node",
+		},
+		Ticket: domain.Ticket{
+			Id:      1002,
+			Provide: domain.ALERT,
+			NotificationConf: domain.NotificationConf{
+				TemplateID: 12345,
+				Channel:    domain.ChannelLarkCard,
+				TemplateParams: map[string]any{
+					"alert_name": "CPU Usage High",
 				},
 			},
 		},

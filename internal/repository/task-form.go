@@ -17,7 +17,7 @@ func (repo *ticketRepository) CreateTaskForm(ctx context.Context, taskId domain.
 			Name:     src.Name,
 			Key:      src.Key,
 			Type:     src.Type,
-			Value:    sqlx.JsonField[interface{}]{Val: src.Value, Valid: true},
+			Value:    sqlx.JsonField[any]{Val: src.Value, Valid: true},
 		}
 	})
 	return repo.taskForms.Create(ctx, forms)

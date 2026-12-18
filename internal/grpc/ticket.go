@@ -337,7 +337,7 @@ func toProtoStruct(data domain.Variables) (*structpb.Struct, error) {
 	if len(data) == 0 {
 		return nil, nil
 	}
-	protoStruct, err := structpb.NewStruct(map[string]interface{}(data))
+	protoStruct, err := structpb.NewStruct(map[string]any(data))
 	if err != nil {
 		return nil, fmt.Errorf("工单表单数据序列化失败，存在非 JSON 兼容字段: %w", err)
 	}

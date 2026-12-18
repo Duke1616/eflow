@@ -14,7 +14,7 @@ type JsonField[T any] struct {
 }
 
 // Scan 实现 sql.Scanner 接口，用于反序列化
-func (j *JsonField[T]) Scan(value interface{}) error {
+func (j *JsonField[T]) Scan(value any) error {
 	if value == nil {
 		j.Val, j.Valid = *new(T), false
 		return nil

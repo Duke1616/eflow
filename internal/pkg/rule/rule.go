@@ -5,19 +5,19 @@ import (
 )
 
 type Rule struct {
-	Type         string                 `json:"type"`
-	Field        string                 `json:"field"`
-	Title        string                 `json:"title"`
-	Style        map[string]interface{} `json:"style"`
-	Props        map[string]interface{} `json:"props"`
-	NotifyHidden bool                   `json:"notify_hidden"`
-	Children     []Rule                 `json:"children"`
-	Options      []Options              `json:"options"`
+	Type         string         `json:"type"`
+	Field        string         `json:"field"`
+	Title        string         `json:"title"`
+	Style        map[string]any `json:"style"`
+	Props        map[string]any `json:"props"`
+	NotifyHidden bool           `json:"notify_hidden"`
+	Children     []Rule         `json:"children"`
+	Options      []Options      `json:"options"`
 }
 
 type Options struct {
-	Label string      `json:"label"`
-	Value interface{} `json:"value"`
+	Label string `json:"label"`
+	Value any    `json:"value"`
 }
 
 type Rules []Rule
@@ -54,7 +54,7 @@ func flatten(rules []Rule, res []Rule) []Rule {
 }
 
 // ParseRules 解析模版字段
-func ParseRules(ruleData interface{}) ([]Rule, error) {
+func ParseRules(ruleData any) ([]Rule, error) {
 	var rules []Rule
 	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
 		Result:  &rules,
@@ -78,5 +78,5 @@ const (
 
 type Data struct {
 	Provide  uint8
-	OderData map[string]interface{}
+	OderData map[string]any
 }

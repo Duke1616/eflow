@@ -42,7 +42,7 @@ func TestResolveDynamicString(t *testing.T) {
 			info: strategy.Info{
 				FlowContext: strategy.FlowContext{
 					Ticket: domain.Ticket{
-						Data: map[string]interface{}{
+						Data: map[string]any{
 							"project_name": "ECMDB",
 							"env":          "PROD",
 						},
@@ -61,7 +61,7 @@ func TestResolveDynamicString(t *testing.T) {
 			info: strategy.Info{
 				FlowContext: strategy.FlowContext{
 					Ticket: domain.Ticket{
-						Data: map[string]interface{}{"app": "Redis"},
+						Data: map[string]any{"app": "Redis"},
 					},
 				},
 			},
@@ -89,7 +89,7 @@ func TestResolveDynamicString(t *testing.T) {
 			info: strategy.Info{
 				FlowContext: strategy.FlowContext{
 					Ticket: domain.Ticket{
-						Data: map[string]interface{}{
+						Data: map[string]any{
 							"port":  3306,
 							"is_ok": true,
 						},

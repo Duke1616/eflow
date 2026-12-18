@@ -35,10 +35,10 @@ func (m ManualSubmitMode) AllowsManualSubmit() bool {
 }
 
 // Rule 单个工单控件的动态校验规则
-type Rule map[string]interface{}
+type Rule map[string]any
 
 // TemplateOptions 工单模板附加选项参数
-type TemplateOptions map[string]interface{}
+type TemplateOptions map[string]any
 
 // ScheduleOverride 描述当前模板为某个流程节点提供的调度策略覆盖。
 type ScheduleOverride struct {

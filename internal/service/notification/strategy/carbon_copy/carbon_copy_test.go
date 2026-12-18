@@ -41,11 +41,9 @@ func (s *CarbonCopyTestSuite) TearDownTest() {
 func (s *CarbonCopyTestSuite) TestSend() {
 	ctx := context.Background()
 	info := strategy.Info{
-		FlowContext: strategy.FlowContext{
-			InstID: 300,
-			CurrentNode: &strategy.CurrentNode{
-				NodeID: "cc1",
-			},
+		InstID: 300,
+		CurrentNode: &strategy.CurrentNode{
+			NodeID: "cc1",
 		},
 	}
 

@@ -87,8 +87,8 @@ type TemplateJson struct {
 	Icon              string                        `json:"icon"`
 	GroupId           int64                         `json:"group_id"`
 	CreateType        CreateType                    `json:"create_type"`
-	Rules             []map[string]interface{}      `json:"rules"`
-	Options           map[string]interface{}        `json:"options"`
+	Rules             []map[string]any              `json:"rules"`
+	Options           map[string]any                `json:"options"`
 	ScheduleOverrides map[string]ScheduleOverrideVO `json:"schedule_overrides"`
 	Desc              string                        `json:"desc"`
 }
@@ -124,10 +124,10 @@ type GetRulesByWorkFlowIdReq struct {
 
 // Rule 单个解析出来的规则模型
 type Rule struct {
-	Type  string                 `json:"type"`
-	Field string                 `json:"field"`
-	Title string                 `json:"title"`
-	Props map[string]interface{} `json:"props,omitempty"`
+	Type  string         `json:"type"`
+	Field string         `json:"field"`
+	Title string         `json:"title"`
+	Props map[string]any `json:"props,omitempty"`
 }
 
 // TemplateRules 模板关联规则模型

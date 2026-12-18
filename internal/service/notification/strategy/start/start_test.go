@@ -42,13 +42,11 @@ func (s *StartTestSuite) TearDownTest() {
 func (s *StartTestSuite) TestSend_RevokeCardToStarter() {
 	ctx := context.Background()
 	info := strategy.Info{
-		FlowContext: strategy.FlowContext{
-			InstID:      301,
-			CurrentNode: &strategy.CurrentNode{NodeID: "start_node"},
-			Ticket: domain.Ticket{
-				Id:      4001,
-				Provide: domain.SYSTEM,
-			},
+		InstID:      301,
+		CurrentNode: &strategy.CurrentNode{NodeID: "start_node"},
+		Ticket: domain.Ticket{
+			Id:      4001,
+			Provide: domain.SYSTEM,
 		},
 	}
 
@@ -122,12 +120,10 @@ func TestStartNotificationChannelReceiver(t *testing.T) {
 			mockBase.EXPECT().Logger().Return(elog.DefaultLogger).AnyTimes()
 
 			info := strategy.Info{
-				Channel: testCase.channel,
-				FlowContext: strategy.FlowContext{
-					InstID:      301,
-					CurrentNode: &strategy.CurrentNode{NodeID: "start_node"},
-					Ticket:      domain.Ticket{Id: 4001, Provide: domain.SYSTEM},
-				},
+				Channel:     testCase.channel,
+				InstID:      301,
+				CurrentNode: &strategy.CurrentNode{NodeID: "start_node"},
+				Ticket:      domain.Ticket{Id: 4001, Provide: domain.SYSTEM},
 			}
 
 			mockBase.EXPECT().IsGlobalNotify(gomock.Any()).Return(true)

@@ -3,6 +3,7 @@ package mapx
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 )
 
 // Map 表示可承载任意 JSON 字段的动态字典。
@@ -54,9 +55,7 @@ func (m *Map) Merge(patch Map) {
 	if *m == nil {
 		*m = make(Map, len(patch))
 	}
-	for key, value := range patch {
-		(*m)[key] = value
-	}
+	maps.Copy((*m), patch)
 }
 
 // Clone 返回深拷贝，切断嵌套 map 与切片的引用共享。

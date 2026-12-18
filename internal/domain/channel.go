@@ -47,9 +47,9 @@ type ChannelActionEvent struct {
 	// Comment 用户提交的审批意见或撤销原因
 	Comment string `json:"comment"`
 	// FormValues 任务节点用户填写的动态表单数据
-	FormValues map[string]interface{} `json:"form_value"`
+	FormValues map[string]any `json:"form_value"`
 	// Extra 预留平台扩展上下文参数
-	Extra map[string]interface{} `json:"extra"`
+	Extra map[string]any `json:"extra"`
 }
 
 // ChannelActionResult 跨渠道外部动作执行结果领域实体，驱动渠道卡片状态流转与失败阻断
@@ -79,4 +79,3 @@ func InvalidateCardResult(action ChannelActionType, operator, remark string, err
 		Error:                err,
 	}
 }
-

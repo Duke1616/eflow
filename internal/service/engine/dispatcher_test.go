@@ -573,7 +573,7 @@ func TestEngineDispatcher_ListTodoTasks_SameTimestampDeterministicOrder(t *testi
 
 	req := domain.TodoQueryReq{Username: "alice", Offset: 0, Limit: 4}
 	var firstPage []domain.ID
-	for round := 0; round < 5; round++ {
+	for round := range 5 {
 		flowxMock.EXPECT().ListTodoTasks(gomock.Any(), req).Return(flowxRows, int64(2), nil)
 		easyMock.EXPECT().ListTodoTasks(gomock.Any(), req).Return(easyRows, int64(2), nil)
 

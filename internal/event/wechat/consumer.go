@@ -101,13 +101,13 @@ func (c *WechatTicketConsumer) Consume(ctx context.Context) error {
 	return nil
 }
 
-func wechatMarshal(oaDetail workwx.OAApprovalDetail) (map[string]interface{}, error) {
+func wechatMarshal(oaDetail workwx.OAApprovalDetail) (map[string]any, error) {
 	evtData, err := json.Marshal(oaDetail)
 	if err != nil {
 		return nil, err
 	}
 
-	var data map[string]interface{}
+	var data map[string]any
 	err = json.Unmarshal(evtData, &data)
 	return data, err
 }

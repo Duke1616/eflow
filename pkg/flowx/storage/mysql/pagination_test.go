@@ -63,7 +63,7 @@ func TestListPendingTasks_TieBreakStableAcrossRounds(t *testing.T) {
 			wantIDs := lo.Times(tc.limit, func(i int) string { return fmt.Sprintf("id_%02d", i) })
 			assert.Equal(t, wantIDs, lo.Map(first, func(x *model.Task, _ int) string { return x.ID }))
 
-			for round := 0; round < 50; round++ {
+			for round := range 50 {
 				again, _, err := s.ListPendingTasks(context.Background(), query)
 				require.NoError(t, err)
 				require.Equal(t, first, again, "第 %d 次重复查询结果漂移", round)
@@ -101,8 +101,8 @@ func TestListPendingTasks_PrimaryOrderStillCreateTime(t *testing.T) {
 
 	// 三组不同毫秒，每组内部平局；组间必须仍按 ctime 定序，次级排序不得喧宾夺主
 	var tasks []*model.Task
-	for group := 0; group < 3; group++ {
-		for i := 0; i < 3; i++ {
+	for group := range 3 {
+		for i := range 3 {
 			tk := model.NewTask(fmt.Sprintf("g%d_%02d", group, i), "inst", node, 1, "alice", model.TaskPending)
 			tk.CreateTime = base.Add(time.Duration(group) * time.Millisecond)
 			tasks = append(tasks, tk)

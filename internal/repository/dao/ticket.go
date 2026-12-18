@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -102,7 +103,7 @@ type TicketDAO interface {
 	// FindByBizIdAndKey 按服务来源、业务单号和可选的状态列表检索工单
 	FindByBizIdAndKey(ctx context.Context, bizId int64, key string, status []int) (Ticket, error)
 	// MergeTicketData 高效利用原子更新将新表单属性合并至已持久化的 JSON 列中
-	MergeTicketData(ctx context.Context, id int64, data map[string]interface{}) error
+	MergeTicketData(ctx context.Context, id int64, data map[string]any) error
 	// UpdateTitle 更新工单标题
 	UpdateTitle(ctx context.Context, id int64, title string) error
 }
@@ -241,7 +242,7 @@ func (g *gormTicketDAO) scopedHistoryQuery(ctx context.Context) (*gorm.DB, error
 
 func (g *gormTicketDAO) UpdateStatusByProcessInstance(ctx context.Context, instanceID string, status uint8, wtime int64) error {
 	now := time.Now().UnixMilli()
-	updates := map[string]interface{}{
+	updates := map[string]any{
 		"status": statusGuardExpr(status),
 		"utime":  now,
 	}
@@ -277,7 +278,7 @@ func statusGuardExpr(target uint8) clause.Expr {
 
 func (g *gormTicketDAO) RegisterProcessInstanceId(ctx context.Context, id int64, instanceId int, status uint8) error {
 	// 终态保护：若工单在引擎启动过程中已秒级流转至终态 (END 或 WITHDRAW)，严禁回退状态为流转中
-	return g.db.WithContext(ctx).Model(&Ticket{}).Where("id = ?", id).Updates(map[string]interface{}{
+	return g.db.WithContext(ctx).Model(&Ticket{}).Where("id = ?", id).Updates(map[string]any{
 		"process_instance_id": instanceId,
 		"engine_type":         "easy-workflow",
 		"status":              gorm.Expr("CASE WHEN status IN (?, ?) THEN status ELSE ? END", domain.END.ToUint8(), domain.WITHDRAW.ToUint8(), status),
@@ -288,7 +289,7 @@ func (g *gormTicketDAO) RegisterProcessInstanceId(ctx context.Context, id int64,
 
 func (g *gormTicketDAO) RegisterProcessInstanceKey(ctx context.Context, id int64, instanceKey string, status uint8) error {
 	// 终态保护：若工单在引擎启动过程中已秒级流转至终态 (END 或 WITHDRAW)，严禁回退状态为流转中
-	return g.db.WithContext(ctx).Model(&Ticket{}).Where("id = ?", id).Updates(map[string]interface{}{
+	return g.db.WithContext(ctx).Model(&Ticket{}).Where("id = ?", id).Updates(map[string]any{
 		"process_instance_key": instanceKey,
 		"engine_type":          "flowx",
 		"status":               gorm.Expr("CASE WHEN status IN (?, ?) THEN status ELSE ? END", domain.END.ToUint8(), domain.WITHDRAW.ToUint8(), status),
@@ -305,7 +306,7 @@ func (g *gormTicketDAO) RevokeProcessBindingByKey(ctx context.Context, id int64,
 	return g.db.WithContext(ctx).Model(&Ticket{}).
 		Scopes(gormx.IgnoreTenant()).
 		Where("id = ? AND process_instance_key = ?", id, instanceKey).
-		Updates(map[string]interface{}{
+		Updates(map[string]any{
 			"process_instance_key": "",
 			"status": gorm.Expr("CASE WHEN status IN (?, ?) THEN status ELSE ? END",
 				domain.END.ToUint8(), domain.WITHDRAW.ToUint8(), domain.START.ToUint8()),
@@ -322,7 +323,7 @@ func (g *gormTicketDAO) MarkProcessStartFailed(ctx context.Context, id int64, re
 		Scopes(gormx.IgnoreTenant()).
 		Where("id = ? AND process_instance_id = 0 AND status IN ?", id,
 			[]int{domain.START.ToInt(), domain.START_FAILED.ToInt()}).
-		Updates(map[string]interface{}{
+		Updates(map[string]any{
 			"status":                 domain.START_FAILED.ToUint8(),
 			"process_start_error":    reason,
 			"process_start_attempts": gorm.Expr("process_start_attempts + 1"),
@@ -335,7 +336,7 @@ func (g *gormTicketDAO) PrepareProcessRestart(ctx context.Context, id int64) err
 	result := g.db.WithContext(ctx).Model(&Ticket{}).
 		Where("id = ? AND process_instance_id = 0 AND status IN ?", id,
 			[]int{domain.START.ToInt(), domain.START_FAILED.ToInt()}).
-		Updates(map[string]interface{}{
+		Updates(map[string]any{
 			"status":              domain.START.ToUint8(),
 			"process_start_error": "",
 			"utime":               time.Now().UnixMilli(),
@@ -396,7 +397,7 @@ func (g *gormTicketDAO) updateStatusByInstanceId(ctx context.Context, instanceId
 	now := time.Now().UnixMilli()
 	return g.db.WithContext(ctx).Model(&Ticket{}).
 		Scopes(gormx.IgnoreTenant()).
-		Where("process_instance_id = ?", instanceId).Updates(map[string]interface{}{
+		Where("process_instance_id = ?", instanceId).Updates(map[string]any{
 		"status": statusGuardExpr(status),
 		"utime":  now,
 		"wtime":  now,
@@ -498,7 +499,7 @@ func (g *gormTicketDAO) FindByBizIdAndKey(ctx context.Context, bizId int64, key 
 	return res, err
 }
 
-func (g *gormTicketDAO) MergeTicketData(ctx context.Context, id int64, data map[string]interface{}) error {
+func (g *gormTicketDAO) MergeTicketData(ctx context.Context, id int64, data map[string]any) error {
 	return g.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var t Ticket
 		// 使用行级排他锁锁定该记录，防止并发会签或多节点审批产生覆盖写丢失
@@ -506,12 +507,10 @@ func (g *gormTicketDAO) MergeTicketData(ctx context.Context, id int64, data map[
 			return err
 		}
 		if t.Data.Val == nil {
-			t.Data.Val = make(map[string]interface{})
+			t.Data.Val = make(map[string]any)
 		}
-		for k, v := range data {
-			t.Data.Val[k] = v
-		}
-		return tx.Model(&Ticket{}).Where("id = ?", id).Updates(map[string]interface{}{
+		maps.Copy(t.Data.Val, data)
+		return tx.Model(&Ticket{}).Where("id = ?", id).Updates(map[string]any{
 			"data":  t.Data,
 			"utime": time.Now().UnixMilli(),
 		}).Error
@@ -521,7 +520,7 @@ func (g *gormTicketDAO) MergeTicketData(ctx context.Context, id int64, data map[
 func (g *gormTicketDAO) UpdateTitle(ctx context.Context, id int64, title string) error {
 	res := g.db.WithContext(ctx).Model(&Ticket{}).
 		Where("id = ?", id).
-		Updates(map[string]interface{}{
+		Updates(map[string]any{
 			"title": title,
 			"utime": time.Now().UnixMilli(),
 		})

@@ -418,7 +418,7 @@ func TestFlowxNotificationListener_AsyncSerialOrdering(t *testing.T) {
 	var mu sync.Mutex
 	done := make(chan struct{})
 
-	for i := 0; i < taskCount; i++ {
+	for i := range taskCount {
 		val := i
 		listener.dispatchAsync("inst_test_serial", func() {
 			mu.Lock()
@@ -439,7 +439,7 @@ func TestFlowxNotificationListener_AsyncSerialOrdering(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	require.Len(t, results, taskCount)
-	for i := 0; i < taskCount; i++ {
+	for i := range taskCount {
 		assert.Equal(t, i, results[i], "基于 ekit 阻塞队列的消费必须严格遵循 FIFO 保序")
 	}
 }

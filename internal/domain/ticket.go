@@ -274,10 +274,10 @@ type NotificationConf struct {
 
 // FormValue 审批节点中，某一个具体表单控件所输入或展示的值快照
 type FormValue struct {
-	Name  string      // 表单字段展示标签
-	Key   string      // 表单字段 key 标识
-	Type  string      // 字段展现渲染类型 (如 Input、Select)
-	Value interface{} // 用户在审批该节点时所输入的表单值数据
+	Name  string // 表单字段展示标签
+	Key   string // 表单字段 key 标识
+	Type  string // 字段展现渲染类型 (如 Input、Select)
+	Value any    // 用户在审批该节点时所输入的表单值数据
 }
 
 // TicketTaskView 聚合了工单业务主实体与其在底层流程引擎中的流转步骤、审批人展示信息

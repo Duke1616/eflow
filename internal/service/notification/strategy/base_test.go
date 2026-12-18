@@ -107,12 +107,10 @@ func TestService_BuildRecipientSelectors_TemplateSource(t *testing.T) {
 
 	svc := NewService(userMock, nil, nil, nil, nil, nil, nil).(*service)
 	info := &Info{
-		FlowContext: FlowContext{
-			Ticket: domain.Ticket{
-				CreateBy: "api_bot",
-				Data: domain.TicketData{
-					"approver_feishu": "on_123",
-				},
+		Ticket: domain.Ticket{
+			CreateBy: "api_bot",
+			Data: domain.TicketData{
+				"approver_feishu": "on_123",
 			},
 		},
 	}

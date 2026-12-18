@@ -55,7 +55,7 @@ type Service interface {
 	// ListTaskFormsByTicketID 查询某个物理工单下所有审批节点曾提交过的物理表单数据集
 	ListTaskFormsByTicketID(ctx context.Context, ticketID int64) ([]domain.FormValue, error)
 	// Pass 同意当前代办节点审批，统一执行领域自卫校验、变量合并与必填校验并驱动引擎推进
-	Pass(ctx context.Context, ticketId int64, taskId string, operator string, isAdmin bool, comment string, extraData map[string]interface{}) error
+	Pass(ctx context.Context, ticketId int64, taskId string, operator string, isAdmin bool, comment string, extraData map[string]any) error
 	// Reject 驳回当前节点审批，支持指定驳回目标节点或直接终止
 	Reject(ctx context.Context, ticketId int64, taskId string, operator string, isAdmin bool, comment string, targetNodeId string, terminate bool) error
 	// Transfer 将当前审批任务转签指派给其他用户
@@ -72,8 +72,8 @@ type Service interface {
 
 // TaskFormConfig 承载任务节点表单定义与当前工单的历史预填值
 type TaskFormConfig struct {
-	Fields []flowdsl.Field        `json:"fields"`
-	Values map[string]interface{} `json:"values"`
+	Fields []flowdsl.Field `json:"fields"`
+	Values map[string]any  `json:"values"`
 }
 
 type ticketService struct {
@@ -359,7 +359,7 @@ func (s *ticketService) prepareOperableTask(ctx context.Context, ticketId int64,
 }
 
 // Pass 审批通过当前代办的流程节点，包含数据合并、必填校验与动态快照记录
-func (s *ticketService) Pass(ctx context.Context, ticketId int64, taskId string, operator string, isAdmin bool, comment string, extraData map[string]interface{}) error {
+func (s *ticketService) Pass(ctx context.Context, ticketId int64, taskId string, operator string, isAdmin bool, comment string, extraData map[string]any) error {
 	opCtx, err := s.prepareOperableTask(ctx, ticketId, taskId, operator, "同意", isAdmin)
 	if err != nil {
 		return err
@@ -432,8 +432,8 @@ func (s *ticketService) Pass(ctx context.Context, ticketId int64, taskId string,
 }
 
 // collectAndValidateFields 校验表单字段约束，并分别汇总待合并入工单的业务属性和快照属性
-func (s *ticketService) collectAndValidateFields(fields []flowdsl.Field, extraData map[string]interface{}) (map[string]interface{}, []domain.FormValue, error) {
-	mergeData := make(map[string]interface{})
+func (s *ticketService) collectAndValidateFields(fields []flowdsl.Field, extraData map[string]any) (map[string]any, []domain.FormValue, error) {
+	mergeData := make(map[string]any)
 	var formValues []domain.FormValue
 
 	// 先利用 lo.Filter 滤除纯静态说明文本组件，扁平化主干校验与收集循环
@@ -641,12 +641,12 @@ func (s *ticketService) GetTaskFormConfig(ctx context.Context, ticketId int64, t
 
 // resolveFormPrefillValues 解析当前审批节点表单的预填默认值
 // 采用级联多级兜底策略（快照Key > 快照Name > 主表Key > 主表Name），确保驳回重入或分步填报时平滑回填
-func resolveFormPrefillValues(fields []flowdsl.Field, snapshots []domain.FormValue, ticketData domain.TicketData) map[string]interface{} {
+func resolveFormPrefillValues(fields []flowdsl.Field, snapshots []domain.FormValue, ticketData domain.TicketData) map[string]any {
 	// 基于 samber/lo 快速构建历史快照索引
-	snapByKey := lo.Associate(snapshots, func(f domain.FormValue) (string, interface{}) {
+	snapByKey := lo.Associate(snapshots, func(f domain.FormValue) (string, any) {
 		return f.Key, f.Value
 	})
-	snapByName := lo.Associate(snapshots, func(f domain.FormValue) (string, interface{}) {
+	snapByName := lo.Associate(snapshots, func(f domain.FormValue) (string, any) {
 		return f.Name, f.Value
 	})
 
@@ -672,7 +672,7 @@ func resolveFormPrefillValues(fields []flowdsl.Field, snapshots []domain.FormVal
 }
 
 // findFirstNonEmpty 顺序探测并返回第一个非空有效值
-func findFirstNonEmpty(candidates ...interface{}) interface{} {
+func findFirstNonEmpty(candidates ...any) any {
 	for _, c := range candidates {
 		if c != nil && c != "" {
 			return c
@@ -704,7 +704,7 @@ func (s *ticketService) validateField(field flowdsl.Field, exists bool, val any)
 
 func (s *ticketService) sendGenerateFlowEvent(ctx context.Context, req domain.Ticket, ticketId int64, tName string) error {
 	if req.Data == nil {
-		req.Data = make(map[string]interface{})
+		req.Data = make(map[string]any)
 	}
 
 	variables, err := s.variables(req)

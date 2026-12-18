@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"runtime/debug"
 	"sort"
 	"strconv"
@@ -281,7 +282,7 @@ func (s *service) Logger() *elog.Component {
 }
 
 type NotificationData struct {
-	AutomationOutput map[string]interface{}
+	AutomationOutput map[string]any
 	Rules            []rule.Rule
 	StartUser        domain.User
 	TName            string
@@ -436,22 +437,20 @@ func (s *service) getRules(ctx context.Context, oInfo domain.Ticket) ([]rule.Rul
 	return rules, t.Name, nil
 }
 
-func (s *service) automationOutput(ctx context.Context, instanceID domain.ID, nodes []*flowdsl.Node) (map[string]interface{}, error) {
-	mergedResult := make(map[string]interface{})
+func (s *service) automationOutput(ctx context.Context, instanceID domain.ID, nodes []*flowdsl.Node) (map[string]any, error) {
+	mergedResult := make(map[string]any)
 	for _, node := range nodes {
 		if node.Type != flowdsl.NodeAutoTask {
 			continue
 		}
 		if result, err := s.fetchResult(ctx, instanceID, node.ID); err == nil {
-			for k, v := range result {
-				mergedResult[k] = v
-			}
+			maps.Copy(mergedResult, result)
 		}
 	}
 	return mergedResult, nil
 }
 
-func (s *service) fetchResult(ctx context.Context, instanceID domain.ID, nodeID string) (map[string]interface{}, error) {
+func (s *service) fetchResult(ctx context.Context, instanceID domain.ID, nodeID string) (map[string]any, error) {
 	result, err := s.taskSvc.FindTaskByNodeID(ctx, instanceID.Int64(), nodeID)
 	if err != nil {
 		return nil, err
@@ -461,7 +460,7 @@ func (s *service) fetchResult(ctx context.Context, instanceID domain.ID, nodeID 
 		return nil, fmt.Errorf("返回值为空, 不做任何数据处理")
 	}
 
-	var data map[string]interface{}
+	var data map[string]any
 	if err = json.Unmarshal([]byte(result.Output), &data); err != nil {
 		return nil, err
 	}
@@ -630,7 +629,7 @@ func toDomainUsers(src []*userv1.User) []domain.User {
 	return identity.ToDomainUsers(src)
 }
 
-func (s *service) extractUsernamesFromField(fieldName string, value interface{}) []string {
+func (s *service) extractUsernamesFromField(fieldName string, value any) []string {
 	res := identity.ExtractStringSlice(value)
 	if res == nil && value != nil {
 		s.logger.Warn("模版字段类型不支持",
@@ -687,7 +686,7 @@ func ConvertRuleFields(fields []rule.Field) []notification.Field {
 }
 
 // BuildAutomationOutputFields 构建自动化任务输出字段。
-func BuildAutomationOutputFields(output map[string]interface{}) []notification.Field {
+func BuildAutomationOutputFields(output map[string]any) []notification.Field {
 	keys := lo.Keys(output)
 	sort.Strings(keys)
 

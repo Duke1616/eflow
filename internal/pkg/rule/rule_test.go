@@ -2,7 +2,7 @@ package rule
 
 import (
 	"encoding/json"
-	"io/ioutil"
+	"os"
 	"strings"
 	"testing"
 
@@ -11,11 +11,11 @@ import (
 
 func TestRule(t *testing.T) {
 	// 读取 JSON 文件
-	data, err := ioutil.ReadFile("rule.json")
+	data, err := os.ReadFile("rule.json")
 	assert.NoError(t, err)
 
 	// 解析数据
-	var rules interface{}
+	var rules any
 	err = json.Unmarshal(data, &rules)
 	assert.NoError(t, err)
 
@@ -27,11 +27,11 @@ func TestRule(t *testing.T) {
 
 func TestField(t *testing.T) {
 	// 读取 JSON 文件
-	data, err := ioutil.ReadFile("rule.json")
+	data, err := os.ReadFile("rule.json")
 	assert.NoError(t, err)
 
 	// 解析数据
-	var rules interface{}
+	var rules any
 	err = json.Unmarshal(data, &rules)
 	assert.NoError(t, err)
 
@@ -39,7 +39,7 @@ func TestField(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Len(t, result, 5)
 
-	card := GetFields(result, 1, map[string]interface{}{
+	card := GetFields(result, 1, map[string]any{
 		"assets":      []string{"7601628b-3567-472e-af13-4f2c6ad631c4", "b6d7171f-84b1-4778-9f9c-0960cb7b1d42"},
 		"environment": "internal",
 		"purpose":     "为了荣耀",
@@ -79,10 +79,10 @@ func TestGetFields_FormatsCounterValues(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			rule := Rule{Type: tc.fieldType, Field: "port", Title: "目标端口"}
 			if tc.precision != nil {
-				rule.Props = map[string]interface{}{"precision": tc.precision}
+				rule.Props = map[string]any{"precision": tc.precision}
 			}
 			rules := []Rule{rule}
-			fields := GetFields(rules, SystemProvide, map[string]interface{}{"port": tc.value})
+			fields := GetFields(rules, SystemProvide, map[string]any{"port": tc.value})
 			assert.Equal(t, []Field{{
 				IsShort: true,
 				Tag:     "lark_md",
@@ -110,7 +110,7 @@ func TestProcessSliceValueWithoutOptions(t *testing.T) {
 		},
 	}
 
-	data := map[string]interface{}{
+	data := map[string]any{
 		"manifest_file": []string{
 			"http://10.31.0.4:3003/api/download-sets/public/manifests/manifest_set_1.json",
 			"http://10.31.0.4:3003/api/download-sets/public/manifests/manifest_set_2.json",
@@ -137,9 +137,9 @@ func TestProcessSliceValueWithoutOptions(t *testing.T) {
 }
 
 func TestParseRulesPreservesProps(t *testing.T) {
-	rules := []map[string]interface{}{{
+	rules := []map[string]any{{
 		"type": "datePicker", "field": "execute_at", "title": "执行时间",
-		"props": map[string]interface{}{"type": "datetime"},
+		"props": map[string]any{"type": "datetime"},
 	}}
 
 	result, err := ParseRules(rules)
@@ -148,14 +148,14 @@ func TestParseRulesPreservesProps(t *testing.T) {
 	assert.Equal(t, "datetime", result[0].Props["type"])
 }
 func TestFilterNotifyHidden(t *testing.T) {
-	rules := []map[string]interface{}{
+	rules := []map[string]any{
 		{
 			"type": "input", "field": "password", "title": "密码",
 			"notify_hidden": true,
 		},
 		{
 			"type": "input", "field": "token", "title": "令牌",
-			"style": map[string]interface{}{"notify_display": "false"},
+			"style": map[string]any{"notify_display": "false"},
 		},
 		{
 			"type": "input", "field": "username", "title": "用户名",
@@ -169,7 +169,7 @@ func TestFilterNotifyHidden(t *testing.T) {
 	assert.True(t, result[0].NotifyHidden)
 	assert.False(t, result[2].NotifyHidden)
 
-	data := map[string]interface{}{
+	data := map[string]any{
 		"password": "secret_password",
 		"token":    "secret_token",
 		"username": "admin",
@@ -235,37 +235,37 @@ func TestFlattenRules(t *testing.T) {
 
 func TestProcessWechatFieldsSafe(t *testing.T) {
 	// 验证在企微表单的单选未勾选（Options 为空）、Title 为空、控件 ID 无连字符等边界场景下不会发生 Panic
-	testData := map[string]interface{}{
-		"apply_data": map[string]interface{}{
-			"contents": []map[string]interface{}{
+	testData := map[string]any{
+		"apply_data": map[string]any{
+			"contents": []map[string]any{
 				{
 					"id":      "Selector-1",
-					"title":   []map[string]interface{}{{"text": "单选留空"}},
+					"title":   []map[string]any{{"text": "单选留空"}},
 					"control": "Selector",
-					"value": map[string]interface{}{
-						"selector": map[string]interface{}{
+					"value": map[string]any{
+						"selector": map[string]any{
 							"type":    "single",
-							"options": []map[string]interface{}{},
+							"options": []map[string]any{},
 						},
 					},
 				},
 				{
 					"id":      "no_hyphen_id",
-					"title":   []map[string]interface{}{},
+					"title":   []map[string]any{},
 					"control": "Textarea",
-					"value": map[string]interface{}{
+					"value": map[string]any{
 						"text": "文本备注",
 					},
 				},
 				{
 					"id":      "Selector-2",
-					"title":   []map[string]interface{}{{"text": "多选空值"}},
+					"title":   []map[string]any{{"text": "多选空值"}},
 					"control": "Selector",
-					"value": map[string]interface{}{
-						"selector": map[string]interface{}{
+					"value": map[string]any{
+						"selector": map[string]any{
 							"type": "multi",
-							"options": []map[string]interface{}{
-								{"value": []map[string]interface{}{}},
+							"options": []map[string]any{
+								{"value": []map[string]any{}},
 							},
 						},
 					},
@@ -285,7 +285,7 @@ func TestGetFields_ExcludeSystemVariables(t *testing.T) {
 		{Field: "commit_message", Title: "提交信息"},
 	}
 
-	data := map[string]interface{}{
+	data := map[string]any{
 		"project_name":   "eflow",
 		"commit_message": "fix: 隐藏卡片系统保留变量",
 		"starter":        "luankz",

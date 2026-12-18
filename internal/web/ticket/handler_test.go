@@ -776,7 +776,7 @@ func TestHandler_CreateTicket_SessionAuthoritative(t *testing.T) {
 			res, err := h.CreateTicket(ctx, CreateTicketReq{
 				TemplateId: 9,
 				WorkflowId: 8,
-				Data:       map[string]interface{}{"reason": "测试发起"},
+				Data:       map[string]any{"reason": "测试发起"},
 			})
 			if tc.wantErr {
 				require.Error(t, err)

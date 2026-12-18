@@ -51,11 +51,11 @@ const (
 )
 
 type TicketEvent struct {
-	Id         int64                  `json:"id"`
-	Provide    Provide                `json:"provide"`
-	WorkflowId int64                  `json:"workflow_id"`
-	Data       map[string]interface{} `json:"data"`
-	Variables  string                 `json:"variables"`
+	Id         int64          `json:"id"`
+	Provide    Provide        `json:"provide"`
+	WorkflowId int64          `json:"workflow_id"`
+	Data       map[string]any `json:"data"`
+	Variables  string         `json:"variables"`
 }
 
 // DecodeVariables 解码工单事件中的业务变量字符串为通用键值字典

@@ -242,7 +242,7 @@ func planWorkflowRunnerUpdates(ctx context.Context, records []flowRecord,
 			if node["type"] != "automation" {
 				continue
 			}
-			properties, ok := node["properties"].(map[string]interface{})
+			properties, ok := node["properties"].(map[string]any)
 			if !ok {
 				continue
 			}
@@ -340,7 +340,7 @@ func containsTag(tags []string, tag string) bool {
 	return false
 }
 
-func cleanLegacyRunnerProperties(properties map[string]interface{}) {
+func cleanLegacyRunnerProperties(properties map[string]any) {
 	delete(properties, "tag")
 	delete(properties, "program_kind")
 	delete(properties, "codebook_uid")
@@ -349,7 +349,7 @@ func cleanLegacyRunnerProperties(properties map[string]interface{}) {
 	}
 }
 
-func legacySelectorFromProperties(tenantID int64, properties map[string]interface{}) (legacyRunnerSelector, error) {
+func legacySelectorFromProperties(tenantID int64, properties map[string]any) (legacyRunnerSelector, error) {
 	codebookID, ok := positiveInt64(properties["codebook_id"])
 	if !ok || codebookID <= 0 {
 		return legacyRunnerSelector{}, fmt.Errorf("codebook_id 非法")
@@ -378,7 +378,7 @@ func legacySelectorFromProperties(tenantID int64, properties map[string]interfac
 	}, nil
 }
 
-func positiveInt64(value interface{}) (int64, bool) {
+func positiveInt64(value any) (int64, bool) {
 	switch number := value.(type) {
 	case int:
 		return int64(number), number > 0

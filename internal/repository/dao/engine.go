@@ -473,7 +473,7 @@ func (g *gormEngineDAO) ListAccessibleTaskTimelineMembers(ctx context.Context, p
 	}
 
 	conditions := make([]string, 0, len(batches))
-	args := make([]interface{}, 0, len(batches)*2)
+	args := make([]any, 0, len(batches)*2)
 	for _, b := range batches {
 		conditions = append(conditions, "(a.node_id = ? AND a.batch_code = ?)")
 		args = append(args, b.NodeID, b.BatchCode)
@@ -616,7 +616,6 @@ func listTodo(db *gorm.DB, sortByAsc bool, offset, limit int) ([]Instance, error
 		Scan(&result).Error
 	return result, err
 }
-
 
 func (g *gormEngineDAO) GetInstanceByID(ctx context.Context, processInstId int) (Instance, error) {
 	var res Instance

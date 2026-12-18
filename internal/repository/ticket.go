@@ -58,7 +58,7 @@ type TicketRepository interface {
 	// FindByBizIdAndKey 依据外部业务场景 ID 及业务唯一单据号 Key 查找匹配工单
 	FindByBizIdAndKey(ctx context.Context, bizId int64, key string, status []domain.Status) (domain.Ticket, error)
 	// MergeTicketData 高效增量合并更新工单内已存盘的动态表单变量变量集
-	MergeTicketData(ctx context.Context, id int64, data map[string]interface{}) error
+	MergeTicketData(ctx context.Context, id int64, data map[string]any) error
 	// UpdateTitle 更新工单自定义标题
 	UpdateTitle(ctx context.Context, id int64, title string) error
 	// CreateTaskForm 物理留存审批步骤所提交的控件表单字段快照记录
@@ -203,7 +203,7 @@ func (repo *ticketRepository) FindByBizIdAndKey(ctx context.Context, bizId int64
 	return repo.toDomain(ticket), err
 }
 
-func (repo *ticketRepository) MergeTicketData(ctx context.Context, id int64, data map[string]interface{}) error {
+func (repo *ticketRepository) MergeTicketData(ctx context.Context, id int64, data map[string]any) error {
 	return repo.dao.MergeTicketData(ctx, id, data)
 }
 

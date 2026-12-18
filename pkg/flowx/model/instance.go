@@ -25,7 +25,7 @@ type Instance struct {
 	CurrentNode string         `json:"current_node"` // 当前停留的节点
 	Variables   Variables      `json:"variables"`    // 全局表单变量快照
 	CreateTime  time.Time      `json:"create_time"`
-	FinishTime  time.Time      `json:"finish_time,omitempty"`
+	FinishTime  time.Time      `json:"finish_time"`
 }
 
 // Finish 将流程实例正常办结并记录完成时间与最终节点 (具备终态幂等自卫，杜绝重复办结覆盖完成时间)

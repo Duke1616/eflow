@@ -1,21 +1,21 @@
 package migrations
 
 import (
-	"github.com/Duke1616/eiam/pkg/migration"
 	"github.com/Duke1616/eflow/internal/repository/dao"
 	"github.com/Duke1616/eflow/pkg/sqlx"
+	"github.com/Duke1616/eiam/pkg/migration"
 )
 
 // mongoTaskForm 是 ecmdb 中 c_order_task_forms 集合的历史结构。
 type mongoTaskForm struct {
-	Id      int64       `bson:"id"`
-	OrderId int64       `bson:"order_id"`
-	TaskId  int         `bson:"task_id"`
-	Name    string      `bson:"name"`
-	Key     string      `bson:"key"`
-	Type    string      `bson:"type"`
-	Value   interface{} `bson:"value"`
-	Ctime   int64       `bson:"ctime"`
+	Id      int64  `bson:"id"`
+	OrderId int64  `bson:"order_id"`
+	TaskId  int    `bson:"task_id"`
+	Name    string `bson:"name"`
+	Key     string `bson:"key"`
+	Type    string `bson:"type"`
+	Value   any    `bson:"value"`
+	Ctime   int64  `bson:"ctime"`
 }
 
 type taskFormMigrator struct{}
@@ -42,7 +42,7 @@ func (taskFormMigrator) Convert(src mongoTaskForm) dao.TaskForm {
 		Name:     src.Name,
 		Key:      src.Key,
 		Type:     src.Type,
-		Value:    sqlx.JsonField[interface{}]{Val: src.Value, Valid: src.Value != nil},
+		Value:    sqlx.JsonField[any]{Val: src.Value, Valid: src.Value != nil},
 		Ctime:    src.Ctime,
 	}
 }

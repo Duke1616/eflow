@@ -23,8 +23,6 @@ func setupTemplateTestDB(t *testing.T) *gorm.DB {
 	return db
 }
 
-func ptrKey(key string) *string { return &key }
-
 func ptrStringValue(v *string) string {
 	if v == nil {
 		return ""
@@ -51,19 +49,19 @@ func TestTemplateKeyUniqueIndex(t *testing.T) {
 		},
 		{
 			name:   "不同寻址键互不冲突",
-			first:  ptrKey("ecs-apply"),
-			second: ptrKey("db-apply"),
+			first:  new("ecs-apply"),
+			second: new("db-apply"),
 		},
 		{
 			name:    "同租户内重复寻址键被唯一索引拒绝",
-			first:   ptrKey("ecs-apply"),
-			second:  ptrKey("ecs-apply"),
+			first:   new("ecs-apply"),
+			second:  new("ecs-apply"),
 			wantErr: ErrTemplateKeyDuplicated,
 		},
 		{
 			name:         "同名寻址键在不同租户各自可用",
-			first:        ptrKey("ecs-apply"),
-			second:       ptrKey("ecs-apply"),
+			first:        new("ecs-apply"),
+			second:       new("ecs-apply"),
 			firstTenant:  7,
 			secondTenant: 8,
 		},
@@ -91,7 +89,7 @@ func TestDetailTemplateByKey(t *testing.T) {
 	dao := NewTemplateDAO(setupTemplateTestDB(t))
 	ctx := context.Background()
 
-	_, err := dao.CreateTemplate(ctx, Template{Id: 1001, Name: "云主机申请", Key: ptrKey("ecs-apply"), WorkflowId: 77})
+	_, err := dao.CreateTemplate(ctx, Template{Id: 1001, Name: "云主机申请", Key: new("ecs-apply"), WorkflowId: 77})
 	require.NoError(t, err)
 
 	tpl, err := dao.DetailTemplateByKey(ctx, "ecs-apply")
@@ -111,7 +109,7 @@ func TestUpdateTemplate_KeyIsolation(t *testing.T) {
 	dao := NewTemplateDAO(setupTemplateTestDB(t))
 	ctx := context.Background()
 
-	_, err := dao.CreateTemplate(ctx, Template{Id: 1001, Name: "云主机申请", Key: ptrKey("ecs-apply")})
+	_, err := dao.CreateTemplate(ctx, Template{Id: 1001, Name: "云主机申请", Key: new("ecs-apply")})
 	require.NoError(t, err)
 
 	_, err = dao.UpdateTemplate(ctx, Template{Id: 1001, Name: "云主机申请（改名）"})
@@ -123,7 +121,7 @@ func TestUpdateTemplate_KeyIsolation(t *testing.T) {
 	assert.Equal(t, "ecs-apply", ptrStringValue(tpl.Key), "未携带 key 的更新不得清空已发布的寻址键")
 
 	// 存量模板补设 key 是最常见的接入动作，必须生效
-	_, err = dao.UpdateTemplate(ctx, Template{Id: 1001, Name: "云主机申请（改名）", Key: ptrKey("ecs-apply-v2")})
+	_, err = dao.UpdateTemplate(ctx, Template{Id: 1001, Name: "云主机申请（改名）", Key: new("ecs-apply-v2")})
 	require.NoError(t, err)
 
 	tpl, err = dao.DetailTemplateByKey(ctx, "ecs-apply-v2")
